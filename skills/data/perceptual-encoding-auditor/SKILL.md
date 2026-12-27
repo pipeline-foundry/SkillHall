@@ -3,16 +3,20 @@ name: perceptual-encoding-auditor
 description: "Audits charts and data graphics for visual encodings that distort magnitude, mislead comparison, or misuse color scales even when underlying numbers are correct Use when you have a chart specification, screenshot description, or figure design and want to verify that visual channels (length, area, angle, position, color) faithfully represent the data values Do not use for tracing report numbers to metric and query IDs (route to data/chart-report-binding-auditor), reviewing UI brand color tokens, or executing SQL queries."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "data"
   tags: "data-visualization,perceptual-distortion,chart-integrity,colormap,encoding"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Perceptual Encoding Auditor
 
-A chart can be numerically accurate and still lie visually. Check that length, position, area, angle, and color lightness map proportionally to the quantities a viewer is meant to compare. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+A chart can be numerically accurate and still lie visually. Check that length, position, area, angle, and color lightness map proportionally to the quantities a viewer is meant to compare.
+
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/audit_perceptual_encoding.py`, `references/perceptual-encoding-rubric.md`, `fixtures/chart-encoding-good.md`, `fixtures/chart-encoding-bad.md`). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
 ## Inputs
 - Chart type, axis domains (min/max), tick intervals, and baseline/break markers
@@ -37,6 +41,18 @@ A chart can be numerically accurate and still lie visually. Check that length, p
 5. Audit color mapping: sequential quantities require monotonic lightness progression (not rainbow/red-green rainbow maps); diverging quantities require a meaningful midpoint (0 or stated break-even) with symmetric neutral midpoint; categorical series must not imply order via lightness.
 6. Check dual y-axes: compute the ratio of axis ranges and zero positions; flag dual-axis overlays with independently stretched scales that manufacture correlation as DUAL_AXIS_DISTORTION and recommend indexed normalization or side-by-side panels.
 7. Deliver corrected encoding specs (baseline, scale type, channel mapping, colormap role, aspect guidance) paired with the honest takeaway sentence the data supports.
+
+## Worked Example
+
+Chart spec: `chart_type: bar`, `y_axis_min: 0`, `y_axis_max: 120`, `x_label: Channel`, `y_label: Revenue`, `units: USD millions`, `palette: blue-orange`, `dual_axis: false`, `area_proportional_to_value: true`. The zero baseline and explicit labels/units make the encoded length ratio equal the data ratio, so the audit records PASS.
+
+Fixture check: `python scripts/audit_perceptual_encoding.py fixtures/chart-encoding-good.md --format text --dry-run` emits `RESULT: PASS` (exit 0). `python scripts/audit_perceptual_encoding.py fixtures/chart-encoding-bad.md --format json` emits `RESULT: FAIL` (exit 1) with `truncated-zero-baseline`, `missing-axis-label`, `missing-units`, `rainbow-palette`, `missing-diverging-midpoint`, `dual-axis-distortion`, `area-overexaggeration`, and `unresolved-placeholder` blockers.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_perceptual_encoding.py <chart-spec.md> --format text --dry-run` on the spec and confirm exit code 0 (zero baseline for bar/length charts, explicit axis domain, labels, and units, colorblind-safe palette, no unnormalized dual axis, area-proportional symbol sizing, no placeholders).
+- Re-run with `--format json` for machine-readable distortion findings with computed magnitudes.
+- Confirm every path cited here exists on disk: `scripts/audit_perceptual_encoding.py`, `references/perceptual-encoding-rubric.md`, `fixtures/chart-encoding-good.md`, `fixtures/chart-encoding-bad.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
 
 ## STOP and escalation
 - STOP before changing or recomputing source data values; audit visual representation only and leave data validation to query/metric owners.

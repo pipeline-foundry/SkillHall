@@ -3,16 +3,20 @@ name: pdf-table-extraction-auditor
 description: "Audits extracted PDF tables and paragraphs for reading-order errors, merged-cell misalignment, footnote contamination, and missing page locators before downstream analysis or retrieval Use when converting PDF reports, filings, or statements into tables or text for analysis, spreadsheets, or retrieval and needing evidence that row alignment, reading order, numeric values, and page provenance survived extraction Do not use for auditing Word .docx heading structure or tracked changes (route to writing/document-structure-auditor), spreadsheet formula correctness (route to data/spreadsheet-formula-auditor), PDF redaction verification (route to security/pdf-redaction-verifier), or dataset split hygiene (route to data/ml-dataset-hygiene-auditor)."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "data"
   tags: "pdf-extraction,table-alignment,reading-order,page-provenance,ocr-numerics"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # PDF Table Extraction Auditor
 
-Treat every extracted cell as unverified until checked against source page geometry: merged cells, multi-line headers, footnotes, and wrapped values are where PDF extraction silently corrupts data. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Treat every extracted cell as unverified until checked against source page geometry: merged cells, multi-line headers, footnotes, and wrapped values are where PDF extraction silently corrupts data.
+
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/audit_pdf_table_extraction.py`, `references/pdf-table-extraction-rubric.md`, `fixtures/extracted-table-good.md`, `fixtures/extracted-table-bad.md`). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
 ## Inputs
 - Source PDF and the extracted CSV, JSON, or Markdown table or text output
@@ -38,6 +42,18 @@ Treat every extracted cell as unverified until checked against source page geome
 6. Check Numeric Fidelity and Totals: compare extracted numeric values against source page values; where totals or subtotals exist, recompute them to detect dropped rows or decimal shifts; flag `NUMERIC_MISMATCH` or `TOTAL_RECONCILIATION_FAIL`.
 7. Check Page Provenance: confirm every extracted row carries source page number and table or row locator so downstream quotes trace back; missing provenance is `MISSING_PAGE_LOCATOR`.
 8. Emit the Audit Receipt: per-table status `PASS` / `FAIL` / `[UNRESOLVED]`, every defect code with page and row evidence, and corrected-row proposals that show original extracted value, source page value, and correction reason without silently fixing numbers.
+
+## Worked Example
+
+Raw extracted table: `| Segment | Revenue (USD m) | Invoices (count) |` with rows `North | 120.50 | 1000`, `South | 80.25 | 500`, `Total | 200.75 | 1500`, preceded by `Page 1, Table 1` and `Units: USD millions and invoice counts`. Both additive columns reconcile (`120.50 + 80.25 = 200.75`, `1000 + 500 = 1500`), column counts match the header, units and page locator are present, so the audit records PASS with source provenance.
+
+Fixture check: `python scripts/audit_pdf_table_extraction.py fixtures/extracted-table-good.md --format text --dry-run` emits `RESULT: PASS` (exit 0). `python scripts/audit_pdf_table_extraction.py fixtures/extracted-table-bad.md --format json` emits `RESULT: FAIL` (exit 1) with `unresolved-placeholder`, `ragged-row-column-count`, `merged-cell-shift`, `total-reconciliation-fail`, and `missing-page-locator` blockers.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_pdf_table_extraction.py <extracted-table.md> --format text --dry-run` on the artifact and confirm exit code 0 (BOM-free UTF-8, no placeholders, consistent header/row column counts, numeric columns free of shifted text or footnote markers, units and page locators present, printed totals reconciled).
+- Re-run with `--format json` to capture machine-readable blocker evidence including file, line, check, and detail.
+- Confirm every path cited here exists on disk: `scripts/audit_pdf_table_extraction.py`, `references/pdf-table-extraction-rubric.md`, `fixtures/extracted-table-good.md`, `fixtures/extracted-table-bad.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
 
 ## STOP and escalation
 - STOP before treating extracted numbers as authoritative if totals fail reconciliation or any numeric value differs from the source page.

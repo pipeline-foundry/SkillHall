@@ -3,16 +3,20 @@ name: roi-claim-auditor
 description: "Checks public ROI, cost-savings, and payback claims on landing pages and sales decks against the underlying financial model's formulas, assumptions, and sensitivity ranges Use when marketing or sales copy states a specific percentage saving, dollar ROI, or months-to-payback figure and you need to verify the model supports that number Do not use for auditing internal spreadsheet formulas for broken cell references (route to data/spreadsheet-formula-auditor), designing pricing tiers, or giving investment advice."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "data"
   tags: "roi-claims,savings-claims,financial-models,marketing-claims,sensitivity-analysis"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # ROI Claim Auditor
 
-A landing page headline 'Save 45%' is often the single best-case point estimate out of a distribution. Recompute ROI from explicit inputs and compare headline strength against base and downside scenarios. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+A landing page headline 'Save 45%' is often the single best-case point estimate out of a distribution. Recompute ROI from explicit inputs and compare headline strength against base and downside scenarios.
+
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/audit_roi_claim.py`, `references/roi-claim-rubric.md`, `fixtures/roi-claim-good.md`, `fixtures/roi-claim-bad.md`). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
 ## Inputs
 - Draft public claim text with URL/page location and exact percentage, dollar, or timeframe figure
@@ -37,6 +41,18 @@ A landing page headline 'Save 45%' is often the single best-case point estimate 
 5. Compare headline point estimate against model's scenario/sensitivity range: if headline cites best-case upside (e.g., 95th percentile or optimistic volume assumption) without labeling 'up to', classify OVERSTATED_PRECISION or CHERRY_PICKED_SCENARIO; if headline says 'up to X%' verify X is actually the maximum modeled case and conditions are stated.
 6. Check double-counting of benefits: flag if model counts full hours saved as both 'labor cost reduction' and 'extra revenue capacity' for the same hours without revenue realization evidence -> tag BENEFIT_DOUBLE_COUNT with overstatement dollars.
 7. Deliver verdict per claim (`SUPPORTED`, `OVERSTATED`, `UNSUPPORTED_MISSING_COST`, `BASIS_UNVERIFIED`) and narrowed replacement copy with explicit baseline, horizon, net/gross basis, and scenario qualifier.
+
+## Worked Example
+
+Model packet: `benefit_amount: 270000`, `total_cost: 150000`, `denominator: 50,000 invoices per year; 12 FTE at USD 30/hour`, `time_window: 12 months`, `formula: net_roi_pct = ((benefit_amount - total_cost) / total_cost) * 100`, TCO categories license/implementation/training/admin, cohort attribution evidence, and downside/base/upside ROI of -12/80/110%. Headline `net ROI of 80%` recomputes to `((270000 - 150000) / 150000) * 100 = 80%`, so the claim is supported at the base scenario.
+
+Fixture check: `python scripts/audit_roi_claim.py fixtures/roi-claim-good.md --format text --dry-run` emits `RESULT: PASS` (exit 0). `python scripts/audit_roi_claim.py fixtures/roi-claim-bad.md --format json` emits `RESULT: FAIL` (exit 1) with `unresolved-placeholder`, `missing-denominator`, `missing-cost-basis`, `missing-attribution-evidence`, `missing-sensitivity-range`, `missing-formula`, and `unbacked-roi-percentage` blockers.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_roi_claim.py <claim-packet.md> --format text --dry-run` on the claim/model packet and confirm exit code 0 (denominator, time window, TCO cost basis, attribution evidence, sensitivity range, explicit formula, and recomputed ROI all present; no placeholders).
+- Re-run with `--format json` to capture recomputation evidence and missing-field blockers.
+- Confirm every path cited here exists on disk: `scripts/audit_roi_claim.py`, `references/roi-claim-rubric.md`, `fixtures/roi-claim-good.md`, `fixtures/roi-claim-bad.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
 
 ## STOP and escalation
 - STOP if financial model inputs or formulas are missing — never reverse-engineer a plausible model to justify the headline; tag claim `BASIS_UNVERIFIED` with `[SOURCE-MISSING]` model.

@@ -1,59 +1,89 @@
 ---
 name: field-alias-reconciler
-description: "Builds a cross-table canonical field mapping registry reconciling column name aliases, key formats, unit scales, and timezone conventions so joins and aggregations do not silently double-count or mis-scale Use when merging data from two or more systems, exports, or tables where fields mean related things but use different names, units, key formats, or timezones Do not use for detecting schema version changes over time in one pipeline (route to data/schema-drift-auditor), defining business KPI formulas (route to data/metric-definition-auditor), or executing production schema migrations."
+description: Reconcile fields across two or more systems, exports, or tables whose names, units, scales, keys, types, or timezones differ by building a canonical field registry with explicit alias mappings and conversion rules. Use when merging systems or tables with differing field names, units, key formats, or timezone conventions before joining or aggregating. Do not use for schema drift over time in one pipeline, KPI formula definition, or executing production migrations.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   spec: "agentskills.io/v1"
-  category: "data"
-  tags: "field-aliases,unit-reconciliation,canonical-schema,join-keys,semantic-drift"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Field Alias Reconciler
 
-Merging `amount` in dollars with `amount_cents` in cents or joining `user_id` to `customer_external_id` silently corrupts numbers. Write a canonical mapping contract with explicit conversion rules and unmapped warnings. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/audit_field_aliases.py` deterministic verifier, `references/field-alias-rubric.md` domain rubric, `fixtures/` oracle suites). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
-## Inputs
-- Schema/column listings per source table with sample values (5 to 20 representative non-sensitive values per field)
-- Data dictionary, producer documentation, or field descriptions supplied per source
-- Target canonical table/join purpose (revenue reporting, user identity join, event merge)
-- Known business keys and grain of each source table (one row per order vs one row per order line item)
+Build the canonical mapping contract for merging two or more systems, exports, or tables whose fields mean related things but use different names, units, scales, key formats, types, or timezones, so joins and aggregations do not silently double-count or mis-scale.
+
+## Inputs Expected
+
+- Schema or column listings per source table, with table grain (1 row = 1 order, 1 row = 1 order line), candidate business keys, and 5 to 20 representative non-sensitive sample values per field.
+- Data dictionary, producer documentation, or field descriptions per source, including declared units, currency codes, source timezones, and whether keys are case-sensitive.
+- The target canonical purpose: which join, merge, or aggregation the registry must support, and which fields it actually uses.
+- Owner contacts per source for confirming name-guess-only mappings on high-stakes fields such as revenue and user identity.
 
 ## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `run_verifier` to run an offline deterministic local Python check on supplied CSV extracts verifying value-format patterns, unit ratio distributions (checking median ratio `amount_cents/amount` ~100), and key overlap rates.
-- - `write_artifact` to save the canonical mapping registry as a Markdown or JSON artifact.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
 
-## Execution protocol
-1. Record table grain first before matching fields: state grain per table (`1 row = 1 order`, `1 row = 1 order item line`, `1 row = 1 daily user snapshot`) — flag grain mismatches where joining directly would fan out and double-count metrics (`GRAIN_FANOUT_RISK` with expected join multiplicity factor).
-2. Group candidate field aliases into Canonical Concepts (for example `canonical_user_id`, `order_total_amount_usd`, `created_at_utc`, `currency_code`) listing each source's physical field name, table name, data type, and evidence for mapping (`EXACT_NAME`, `DOC_CONFIRMED`, `SAMPLE_PATTERN_MATCH`, or `NAME_GUESS_ONLY` — never auto-approve `NAME_GUESS_ONLY` mappings without confirmation).
-3. Check unit and currency scale per numeric concept: compare sample distributions and ratio checks (`amount_cents` integer values ~100x `amount` decimal -> `SCALE_FACTOR 100 cents per dollar`; distinguish USD vs EUR via `currency` column — flag missing currency code on money fields as `CURRENCY_UNVERIFIED` and forbid cross-currency summation without FX rate + date).
-4. Check key format compatibility: `user_id` integer `1042` vs `uid` string `'usr_1042'` vs `'001042'` — normalize explicitly in registry (`strip_prefix('usr_')`, integer casting with overflow/null check, case normalization for emails ONLY on domain part or specified case-insensitive rule — do not lowercase case-sensitive IDs blindly); verify key uniqueness per table grain and overlap rate (join key collision rate / unmatched orphan count from local script or sample test -> report orphan percentage).
-5. Check time & timezone semantics: `created_at` timestamp with offset vs naive local time vs Unix epoch seconds vs epoch milliseconds — require explicit canonical timezone `UTC` and conversion expression (`epoch_ms / 1000`, `local naive America/New_York -> UTC`) and flag naive timestamps without declared source timezone as `TIMEZONE_UNVERIFIED`.
-6. Write Canonical Mapping Registry table with columns: Canonical Field, Canonical Type & Unit/Timezone, Source A Table.Field -> Transform Rule, Source B Table.Field -> Transform Rule, Confidence (`VERIFIED_DOC` / `VERIFIED_DATA` / `NEEDS_CONFIRMATION`), and Null-Semantics note (does null mean `0` or `unknown`? never coerce unknown null revenue to `$0` without flagging!).
-7. Define Pre-Join Pre-Flight Checks (`run_verifier` verification queries/scripts): (1) uniqueness of join key per grain, (2) fan-out ratio check (output row count / input row count must equal expected ratio — flag unexpected >1.05 fan-out on 1:1 expected joins), (3) unit parity spot-check on shared matched keys (compare converted `amount_cents/100` against `amount` on same order IDs — report mismatch rate %!).
+- `read_target` to inspect the supplied brief, source artifacts, and binding constraints.
+- `run_verifier` to execute `scripts/audit_field_aliases.py` and record deterministic findings or pending checks.
+- `verify_state` to preserve provenance and distinguish observations from assumptions.
+- `emit_report` to deliver the canonical field registry with mapping rows, conversion rules, quarantine list, and pre-join checks.
 
-## STOP and escalation
-- STOP before summing monetary amounts across currencies without explicit currency conversion table/date — block summation and mark `CURRENCY_UNVERIFIED`.
-- Never silently cast ambiguous string IDs that collide after normalization (e.g., `'00123'` and `'123'` both -> `123` distinct accounts or `'A-01'` vs `'a-01'` case-fold collisions) — run collision check first and report collision count.
-- STOP if grain fan-out is unaddressed on a financial aggregation — do not let users sum pre-join measures after 1:N join.
-- ESCALATE to domain data owner on `NAME_GUESS_ONLY` mappings for high-stakes fields (revenue, refunds, user identity) lacking doc or value evidence.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Execution Protocol
 
-## Output contract
-- Grain & Key Profile per source table (grain statement, primary key candidate, uniqueness, row count)
-- Canonical Mapping Registry (canonical field, type/unit/timezone, per-source field + transform expression, confidence, null semantics)
-- Risk flags (`GRAIN_FANOUT_RISK`, `CURRENCY_UNVERIFIED`, `TIMEZONE_UNVERIFIED`, `NAME_GUESS_ONLY`, normalization collisions with counts)
-- Pre-Join `run_verifier` Verification Checks (fan-out ratio, orphan %, unit-parity mismatch % on shared keys)
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. Record table grain first before matching fields: state grain per table and flag grain mismatches where joining directly would fan out and double-count measures.
+2. Build the canonical field registry: one row per canonical concept with canonical name, canonical data type, unit or scale, timezone if temporal, and null semantics (never coerce unknown null revenue to zero without flagging it).
+3. Write every mapping as an explicit alias to canonical pair with its transform expression and provenance (source system, table, field, owner, evidence type, confirmation date); keep name-guess-only mappings at NEEDS_CONFIRMATION until evidence or owner sign-off promotes them.
+4. Resolve collisions before joining: normalize keys per the stated key format rule (trim outer whitespace, strip a named prefix only where the source spec allows, preserve leading zeros and case for case-sensitive keys), count distinct keys before and after normalization, and block any normalized alias that maps to two different canonicals.
+5. State the type mapping and cast per row with overflow and precision guards, such as integer cents to decimal dollars or epoch magnitude bounds separating seconds from milliseconds.
+6. State unit and scale conversion per row with its factor and currency guard: cents to dollars divides by 100, pounds to kilograms multiplies by 0.45359237, and non-USD rows never enter a USD total without an FX rate and rate date.
+7. State the timezone convention per temporal row: canonical timezone UTC, declared source timezone for naive local timestamps, and the epoch-unit rule for numeric timestamps; keep distinct business events (order creation versus invoice issue) as distinct canonical concepts.
+8. List every unmapped source field in quarantine with raw value, rejection reason, owner, and review date, then run pre-join checks: key uniqueness at target grain, fan-out ratio against expected multiplicity, and orphan rate for unmatched keys.
 
-## Degraded-mode fallback
-- If only column names are supplied with zero sample values or data dictionary, classify every non-identical-name mapping as `NEEDS_CONFIRMATION` (`NAME_GUESS_ONLY`) and provide suggested transforms in unverified draft state.
-- For wide schemas (>100 columns per source), prioritize fields used in target joins, filters, and aggregations and list unmapped columns explicitly in an `UNMAPPED` appendix.
-- When date formats are mixed (`MM/DD/YYYY` vs `DD/MM/YYYY`), test day>12 disambiguation samples and flag ambiguous dates (day<=12) count rather than guessing.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes / Anti-Patterns
+
+- Merging `amount_cents` with `amount` in dollars with no scale factor, silently inflating totals 100x on one source.
+- Approving a mapping on name similarity alone, for example `qty` to `quantity_ordered` when the other source also has `quantity_shipped`.
+- Lowercasing case-sensitive identifiers on both sides, stripping leading zeros, or removing prefixes globally, collapsing distinct keys into one.
+- Assuming naive timestamps are UTC, or reading epoch seconds as milliseconds, shifting events by hours or decades.
+- Summing order amounts after joining order lines, double-counting revenue through grain fan-out.
+- Dropping unmapped fields silently instead of quarantining them, or leaving `TBD`/`TODO` placeholders in a registry presented as production-ready.
+
+## Worked Example
+
+Raw brief: "Table A has amount_cents and created_at in epoch milliseconds; Table B has amount in dollars and created_at as ISO strings. Align them so finance can sum revenue."
+
+Registry excerpt: `amount_cents -> amount_usd` (divide by 100, USD rows only), `amount -> amount_usd`, `user_id -> customer_id`, `created_at -> created_at_utc` with naive America/New_York local time converted to UTC, `ts_epoch_ms -> created_at_utc` (divide by 1000 under a magnitude guard). Key format normalization trims outer whitespace, preserves leading zeros and case-sensitive keys; unmapped fields go to quarantine with reasons.
+
+Fixture check: given `fixtures/alias-good.md` the audit emits `RESULT: PASS`, exit code 0. Given `fixtures/alias-bad.md` (colliding normalized aliases for amount and user keys, no canonical registry, no unit, timezone, type, or key-format rules, placeholders present) it emits `RESULT: FAIL` with `missing-canonical-field`, `missing-type-mapping`, `missing-unit-scale-conversion`, `missing-collision-ambiguity-guard`, `missing-unmapped-handling`, `missing-timezone-convention`, `missing-key-format-normalization`, `placeholder`, and `ambiguous-alias-collision` blockers, exit code 1.
+
+## Output Contract
+
+- Grain and key profile per source table: grain statement, primary key candidate, uniqueness, and declared unit, currency, and timezone per field.
+- Canonical mapping registry: canonical field, canonical data type, unit and timezone, per-source alias with transform expression, evidence and confidence, and null semantics.
+- Collision report: normalized-key counts before and after normalization, plus any ambiguous alias with its competing canonicals.
+- Quarantine list: every unmapped or rejected field with reason, owner, and review date.
+- Pre-join verification checks: fan-out ratio, orphan rate, and unit-parity spot check on shared keys, with open items named plainly.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_field_aliases.py <target> --format text --dry-run` on the draft registry and confirm exit code 0 (canonical registry present, alias mapping explicit, type mapping, unit conversion, collision guard, unmapped handling, timezone convention, and key format normalization stated, no unresolved placeholders, no ambiguous alias collision).
+- Re-run with `--format json` for a machine-readable finding list.
+- Confirm every path cited here exists on disk: `scripts/audit_field_aliases.py`, `references/field-alias-rubric.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
+
+## Stop / Escalate / Degraded Mode
+
+STOP and escalate if a normalized alias maps to two canonicals, if keys collide under the proposed normalization, if money of mixed currency would be summed without an FX rate and date, if a naive timestamp has no declared source timezone, or if grain fan-out would inflate a financial aggregation; decline executing production migrations, and offer the canonical registry instead.
+
+Halt the join or aggregation and escalate immediately on an unexpected fan-out ratio, a currency column missing on money fields, or cast failures being quarantined in volume.
+
+If a unit, timezone, key-format rule, or owner confirmation cannot be established, list it as an explicit open item with an owner rather than assuming a conversion.
+
+**Degraded mode:** if only column names are supplied with no sample values or data dictionary, publish a provisional draft registry marking every non-identical mapping NEEDS_CONFIRMATION, list unmapped columns in a quarantine appendix, and state that evidence is pending instead of inventing conversions; if an artifact or measurement is unavailable, state that evidence is pending. After lost session context, re-read the supplied schemas and current registry before continuing.
+
+## Gotchas
+
+- Many-to-one is safe only inside one canonical concept with a stated conversion per alias; `amount_cents` and `amount` both feeding `amount_usd` works because the cents row divides by 100.
+- The same normalized alias repeated to the same canonical is a clean repeat; the same normalized alias to a different canonical is a blocker, however similar the names look.
+- `00123` and `123`, and `AbC-99` and `abc-99`, stay distinct keys until the source owner proves the format is insensitive; normalization is a proven rule, never a default.
