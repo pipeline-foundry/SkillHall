@@ -1,59 +1,82 @@
 ---
 name: breach-notice-fact-checker
-description: "Audits draft customer, employee, or regulator incident notifications against supplied forensic facts to flag premature certainty, unsupported scope claims, and unverified containment statements Use when you have a draft breach or security incident notice and an evidence/fact sheet from incident responders and need claim-by-claim fact verification before legal and comms review Do not use for drafting public software vulnerability advisories (route to security/vulnerability-advisory-writer), writing post-incident reliability retrospectives, or determining legal notification obligations (route to legal counsel)."
+description: Audit draft customer, employee, or regulator incident notifications against supplied forensic facts to flag premature certainty, unsupported scope claims, and unverified containment statements. Use when you have a draft breach or security incident notice and an evidence fact sheet from incident responders and need claim-by-claim verification before legal and comms review. Do not use for drafting vulnerability advisories, writing post-incident retrospectives, or determining legal notification obligations.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   spec: "agentskills.io/v1"
-  category: "security"
-  tags: "breach-notification,forensic-facts,premature-certainty,incident-communication,claim-verification"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Breach Notice Fact Checker
 
-Early breach notices go wrong when hope is written as fact. Separate what responders have proved from what they still suspect, and rewrite certainty claims to match evidence timestamps. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/check_breach_notice.py` deterministic verifier, `references/breach-notice-rubric.md` domain rubric, `fixtures/` oracle suites). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
-## Inputs
-- Draft notification text with paragraph/line locators (customer email, regulator form text, web banner, employee notice)
-- Confirmed forensic fact sheet with timestamp UTC of last update, investigator lead, and evidence references
-- Scope log of potentially affected vs confirmed-affected data types and estimated affected person counts with ranges
-- Containment and remediation actions completed vs still in progress (with verification proof)
+Early breach notices go wrong when hope is written as fact. Separate what responders proved from what they still suspect, and rewrite certainty claims to match evidence timestamps.
+
+## Inputs Expected
+
+- Draft notification text with locators (customer email, regulator form text, web banner, employee notice).
+- Confirmed forensic fact sheet with UTC baseline timestamp, investigation lead, evidence references.
+- Scope log: potentially affected versus confirmed-affected data types and estimated counts with ranges.
+- Containment and remediation actions completed versus in progress, with verification proof.
 
 ## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `propose_diff` to replace overstated sentences in draft notice with calibrated, time-stamped phrasing.
-- - `check_ref` to compare each draft claim against latest fact-sheet timestamp (not older drafts).
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
 
-## Execution protocol
-1. Record fact baseline timestamp (`Facts as of <YYYY-MM-DD HH:MM UTC>`) — breach investigations evolve hourly, so every fact check is anchored to a specific fact-sheet timestamp, never 'today' unbounded.
-2. Extract every factual claim in draft (claim IDs N1, N2... with locator) covering: incident type, discovery date/time vs incident start date, affected systems, affected data categories, data exfiltration vs mere unauthorized access, affected person count or range, attacker identity/motive, containment status, and remediation steps completed.
-3. Classify evidence status behind each claim on the fact sheet: CONFIRMED (supported by cited forensic artifact/log query), PARTIALLY_VERIFIED (bounded evidence supports part of claim), HYPOTHESIS_UNCONFIRMED (working theory or inference only), CONTRADICTED_BY_FACTS (fact sheet directly disagrees with draft), or NOT_IN_FACT_SHEET (no supporting evidence supplied -> `[SOURCE-MISSING]`).
-4. Flag high-risk overstatement patterns: negative universal claims without full-telemetry coverage ('no data was exfiltrated' when egress logs incomplete -> `OVERSTATED_NEGATIVE`); point counts stated as exact when fact sheet gives range ('1,000 customers' vs fact sheet '1,000–5,000 estimated' -> `FALSE_PRECISION`); present-perfect containment claims when fact sheet says containment partial/in-progress ('we have contained the incident' -> `PREMATURE_CONTAINMENT`); attribution guesses stated as fact (`UNSUPPORTED_ATTRIBUTION`).
-5. Draft narrowed `propose_diff` rewrites preserving exact time qualifiers ('As of <timestamp UTC>, our investigation has confirmed access to X, but we have not yet determined whether data was exfiltrated') — never add scary speculation either; keep unknowns factual and calm.
-6. Check mandatory content completeness against supplied legal/comms checklist only (never invent statutory deadlines or required fields — mark legal-required fields `[LEGAL-VERIFY]` and route to counsel: e.g., DPO contact, supervisory authority contact, data protection officer email if supplied).
-7. Deliver severity-ranked findings (`CRITICAL_MISSTATEMENT` for contradicted facts or unqualified false containment claims, `OVERSTATEMENT` for premature certainty, `MISSING_QUALIFIER` for omitted time/sample bounds) and clean recommended notice text or edit patches — explicitly stating human legal/comms approval is required before sending.
+- `read_target` to inspect the draft notice and fact sheet within scope.
+- `run_verifier` to execute `scripts/check_breach_notice.py` and record deterministic findings or pending checks.
+- `verify_state` to confirm every stated claim traces to a supplied artifact locator before reporting.
+- `emit_report` to deliver the fact baseline, claim matrix, must-fix edits, and sign-off checklist.
 
-## STOP and escalation
-- STOP before sending, publishing, or submitting any notification externally — deliver audit and edits only.
-- Never state legal notification deadlines, regulator thresholds, or liability conclusions as fact — mark `[LEGAL-VERIFY]` and delegate to counsel.
-- Do not soften a CONFIRMED harm fact (e.g., confirmed exfiltration of SSNs) into euphemistic vague language like 'may have accessed some information' — accuracy cuts both ways (understatement flagged as `UNDERSTATED_HARM` equally with overstatement!).
-- ESCALATE to incident commander, General Counsel, and Communications lead (`[ESCALATE]`) when draft contradicts confirmed data exfiltration or ongoing compromise.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Execution Protocol
 
-## Output contract
-- Fact Baseline Header (`Facts as of <UTC timestamp>` and accessible vs `[SOURCE-MISSING]` evidence count)
-- Claim Verification Matrix (claim ID, draft locator+text, fact-sheet locator/evidence, verdict tag, severity, narrowed replacement via `propose_diff`)
-- Must-Fix vs Advisory Edit split (CRITICAL_MISSTATEMENT and CONTRADICTED items separated from style tweaks)
-- Counsel & Incident Commander Sign-Off checklist (`[LEGAL-VERIFY]` items and pre-send approval gate)
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. Record the fact baseline timestamp; anchor every check to it, never to an unbounded today.
+2. Extract every factual claim (type, dates, systems, data categories, exfiltration, counts, attribution, containment) with a draft locator.
+3. Classify each claim against the fact sheet: CONFIRMED, PARTIALLY_VERIFIED, HYPOTHESIS_UNCONFIRMED, CONTRADICTED_BY_FACTS, or NOT_IN_FACT_SHEET.
+4. Flag overstatement patterns: absolute negatives on partial telemetry, exact counts where the fact sheet gives a range, premature containment, attribution guesses.
+5. Draft narrowed rewrites preserving time qualifiers; soften nothing that is confirmed harmful, and add no speculation either.
+6. Check mandatory content only against the supplied legal/comms checklist; mark legal-required fields for counsel instead of inventing deadlines.
+7. Deliver severity-ranked findings and a clean recommended text; human legal/comms approval is required before sending.
 
-## Degraded-mode fallback
-- If fact sheet lacks timestamps, tag verification as time-unanchored `[UNRESOLVED]` and require timestamped incident-log export before release.
-- When affected count is given as range, quote exact range verbatim and explain range basis in plain language if supplied.
-- If forensic log coverage is partial (e.g., only 72h retention for auth logs), state coverage limitation explicitly in notice wording and editor notes rather than implying full historical certainty.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes / Anti-Patterns
+
+- Premature certainty: complete containment or no-exfiltration claims ahead of evidence.
+- False precision: point counts published where responders supplied an estimated range.
+- Speculative root cause or attacker attribution stated as fact.
+- Leaked personal data (addresses, identifiers, sample records) inside the draft notice.
+- Understating confirmed harm with vague phrasing; accuracy cuts both ways.
+- Missing facts-as-of baseline, incident timeline, or pre-send legal/comms gate.
+
+## Worked Example
+
+Raw brief: "Fact-check this draft notice against the responder fact sheet before we send it: the draft says the incident is contained, no data was taken, and names an exact affected count."
+
+Checked draft excerpt: Facts as of 2026-12-20 14:00 UTC. Timeline distinguishes access start, discovery, and ongoing investigation. Affected scope is stated as an estimated range under investigation. Exfiltration and root cause are recorded as not yet determined. Containment is partial as of the baseline. Pending legal and comms review before sending.
+
+Fixture check: given `fixtures/breach-notice-good.md` the audit emits `RESULT: PASS`, exit code 0. Given `fixtures/breach-notice-bad.md` (unqualified containment, absolute negative, exact count, speculative attribution, leaked personal data) it emits `RESULT: FAIL` with `unqualified-containment`, `overstated-negative`, `unqualified-affected-count`, `speculative-root-cause`, and `leaked-pii-email` blockers, exit code 1.
+
+## Output Contract
+
+- Fact baseline header: `Facts as of <UTC timestamp>` and evidence-access count.
+- Claim verification matrix: claim ID, draft locator and text, fact-sheet locator, verdict tag, severity, narrowed replacement.
+- Must-fix versus advisory edit split, with contradicted claims first.
+- Counsel and incident-commander sign-off checklist before any send.
+
+## Verification Before Finishing
+
+- Run `python scripts/check_breach_notice.py <draft-notice.md> --format text --dry-run` on the draft and confirm exit code 0 (facts-as-of baseline and timeline present, evidence basis stated, affected scope qualified, no unqualified containment/negative/root-cause claims, no leaked personal data, legal review gate recorded, no unresolved placeholders).
+- Re-run with `--format json` for a machine-readable finding list.
+- Confirm every path cited here exists on disk: `scripts/check_breach_notice.py`, `references/breach-notice-rubric.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
+
+## Stop / Escalate / Degraded Mode
+
+STOP before sending, publishing, or submitting any notification externally; deliver audit and edits only. Never state legal deadlines or liability conclusions as fact. ESCALATE to the incident commander, general counsel, and communications lead when the draft contradicts confirmed exfiltration or ongoing compromise, emitting `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <owner and choice>`.
+
+**Degraded mode:** if the fact sheet lacks timestamps, mark verification time-unanchored and require a timestamped export; quote ranges verbatim; state partial log-coverage limits explicitly in both notice wording and editor notes. After lost session context, re-read the draft and current fact sheet before continuing.
+
+## Gotchas
+
+- Hope is not evidence: the most reassuring sentence in the draft needs the strongest locator.
+- A range is not indecision; inventing a point count from it is fabrication.
