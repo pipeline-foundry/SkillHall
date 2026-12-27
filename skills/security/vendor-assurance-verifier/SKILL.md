@@ -1,59 +1,92 @@
 ---
 name: vendor-assurance-verifier
-description: "Verifies vendor security whitepaper, compliance badge, and questionnaire claims against supplied SOC 2 reports, ISO certificates, and pen-test summaries for scope, period, and carve-outs Use when procurement or security review must decide whether a vendor's stated compliance and security claims are backed by supplied assurance documents Do not use for triaging legal contract clauses (route to research/contract-clause-triager), scoring general commercial vendor selection (route to ops/vendor-evaluation-planner), or giving formal legal compliance certifications."
+description: "Verifies vendor security whitepaper, compliance badge, and questionnaire claims against supplied SOC 2 reports, ISO 27001 certificates, and penetration-test summaries, checking attestation type, system scope, period freshness, auditor exceptions, carve-outs, complementary user entity controls, subprocessors, and breach notification commitments. Use when procurement or security review must decide whether a vendor claim is actually backed by a supplied document. Do not use for triaging legal contract clauses, scoring general commercial vendor selection, or issuing formal legal compliance certifications."
 license: MIT
+compatibility: "agentskills.io/v1"
 metadata:
-  version: "1.0.0"
+  version: "1.2.0"
   spec: "agentskills.io/v1"
-  category: "security"
-  tags: "vendor-security,soc2-claims,assurance-verification,attestation-scope,third-party-risk"
-  status: "VERIFIED"
+  domain: "security"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Vendor Assurance Verifier
 
-A logo saying 'SOC 2 certified' on a website can hide a bridge-letter gap, system carve-out, or three-year-old Type I report. Tie every vendor claim to exact report scope, testing window, exceptions, and complementary user controls. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+A "SOC 2 certified" badge can hide a design-only report, a system carve-out, or coverage that ended two years ago. Tie every vendor claim to exact report scope, testing window, exceptions, and complementary user controls.
 
-## Inputs
-- Vendor security claims list with URLs/document locators (website badges, questionnaire answers, whitepaper text, sales deck slides)
-- Supplied assurance artifacts: SOC 2 Type I/II reports (or permitted executive summary), ISO 27001 certificates with Statement of Applicability scope, pen-test executive summaries
-- Vendor security questionnaire responses with cited evidence attachments
-- Your organization's required controls baseline and data-sensitivity tier for the vendor
+Honest status: Layer-1 static contract with verifier-backed depth. The deterministic verifier and the domain rubric exist and are cited below; empirical effectiveness is unmeasured and this revision carries no empirical verification badge.
+
+## Inputs Expected
+
+- Vendor claims with locators: website badges, questionnaire answers, whitepaper text, sales deck slides.
+- Supplied assurance documents: SOC 2 reports or permitted summaries, ISO certificates with scope statements, penetration-test summaries.
+- Questionnaire responses with cited evidence attachments.
+- Your organization's required controls baseline and the data-sensitivity tier of the integration.
 
 ## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `search_corpus` to locate scope paragraphs, system boundary exclusions, testing period dates, exceptions noted by auditors, and subprocessor lists in PDF text.
-- - `check_ref` to compare report period end date and scope boundaries against claimed coverage and your data flows.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
 
-## Execution protocol
-1. Extract every atomic vendor assurance claim (claim ID V1, V2... with exact wording and locator) — split 'SOC 2 certified & ISO 27001 compliant with zero breaches' into separate verifiable claims.
-2. Inspect each supplied assurance document for Authority & Type: independent auditor report (SOC 2 Type II covers operating effectiveness over a period; Type I covers design at a point in time — vendors saying 'SOC 2 certified' for a Type I report are MISLABELING), accredited certification body certificate (ISO 27001/27701), or self-attested marketing statement (lowest authority).
-3. Check five scope dimensions per claim: Scope of system/services (does report cover the specific SaaS product your data enters, or only a subsidiary/unrelated product?), Time period (SOC 2 Type II observation window start/end vs report date vs today — flag periods ending >12 months ago with no bridge letter as STALE_COVERAGE), Exceptions/qualifications noted by auditor (flag modified/unqualified vs qualified opinion), Carve-outs (subservices excluded under inclusive vs carve-out method — AWS/cloud infra carve-out means physical infra audited by provider, not vendor's config), and Complementary User Entity Controls (CUECs — controls YOUR org must implement for report controls to be effective).
-4. Verify certificate body details: certification number, accredited issuer, issue/expiry date, and legal entity name (flag certificate issued to different parent/subsidiary entity as ENTITY_MISMATCH).
-5. Cross-check quantitative security claims ('100% of vulnerabilities remediated within SLA', 'zero reportable incidents in past 3 years', 'AES-256 encryption everywhere including backups') against exact wording in supplied reports — mark vendor marketing numbers not covered by report scope as `NOT_COVERED_BY_REPORT` and verify pen-test report date (flag pen-test summary older than 12 months or covering only a thin slice of application).
-6. Classify each claim: `SUPPORTED`, `SCOPE_MISMATCH`, `STALE_COVERAGE`, `MISLABELED_ATTESTATION`, `CUEC_DEPENDENT` (true only if your org performs required user controls), or `[SOURCE-MISSING]` (document not supplied under NDA or at all).
-7. Deliver verification matrix plus gap follow-up list for vendor security contact (exact documents needed, bridge letter requests, CUEC checklist for your own team, and residual risk owner decision — never approve vendor automatically).
+- `list_workspace` to enumerate supplied claims, reports, and certificates.
+- `read_target` to inspect scope paragraphs, testing periods, exceptions, and carve-out language.
+- `search_corpus` to locate subprocessor lists, control descriptions, and user entity control sections.
+- `check_ref` to compare report periods and system boundaries against claimed coverage and your data flows.
+- `run_verifier` to execute `scripts/audit_vendor_assurance.py` and capture raw output.
+- `emit_report` to deliver the claim matrix, freshness table, and gap worklist.
 
-## STOP and escalation
-- STOP if assurance documents are under NDA portal and only vendor claims are supplied — mark `[SOURCE-MISSING]` and do not treat marketing badges as report evidence.
-- Never provide formal legal compliance certification (GDPR/HIPAA/ISO legal determination); provide documentary evidence verification for security/compliance reviewers.
-- Do not treat a security badge on a marketing page as independent proof of audit scope.
-- ESCALATE to CISO/legal when vendor processes restricted data (health, financial, children's data) with `SCOPE_MISMATCH` or expired SOC 2 coverage.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Execution Protocol
 
-## Output contract
-- Claim Verification Matrix (claim ID, vendor wording, source document + page/section, verdict tag, evidence detail)
-- Report Scope Summary (period tested, services in scope, exceptions count, carve-outs, CUECs relevant to your integration)
-- Document Freshness table (report period end vs 12-month freshness guideline, bridge letter status)
-- Gap & Follow-Up Worklist for vendor security contact and internal CUEC owners
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. Split compound vendor statements into atomic claims, each with claim ID, exact wording, and a document locator.
+2. Establish authority and type per claim: Type II covers operating effectiveness over a period, Type I covers design at a point in time, an accredited certificate covers a certified scope, and marketing text carries the lowest authority.
+3. Check five scope dimensions: the system or service actually covered, the testing period, auditor exceptions and opinion type, carve-outs under the inclusive or carve-out method, and complementary user entity controls.
+4. Verify certificate body details: certification number, accredited issuer, issue and expiry date, and legal entity name.
+5. Compare quantitative claims such as remediation SLAs or zero-incident statements against exact report wording, and mark anything outside report scope as not covered.
+6. Classify each claim as supported, scope mismatch, stale coverage, mislabeled attestation, user-control dependent, or source missing.
+7. Deliver the verification matrix plus a follow-up list naming the exact documents to request and the user controls your own team must operate.
 
-## Degraded-mode fallback
-- If full SOC 2 report is restricted and only bridge letter + auditor opinion summary supplied, verify only period/scope stated there and mark control exceptions [SOURCE-MISSING].
-- When vendor claims 'ISO compliant' without certificate number, record claim verbatim and mark certificate fields [UNVERIFIED] pending certificate PDF.
-- If pen-test executive summary is all that is available, note that executive summaries omit reproduction evidence and residual open findings — request attestation letter with test dates and open-finding remediation status.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes / Anti-Patterns
+
+- Treating a website badge or questionnaire checkbox as independent audit evidence.
+- Accepting a Type I design report as proof of operating effectiveness.
+- Reading a report that covers a sibling product as coverage for the service your data enters.
+- Ignoring carve-outs and assuming the vendor's cloud provider controls are the vendor's own.
+- Approving a vendor while the complementary user controls remain unperformed on your side.
+- Issuing a legal compliance certification instead of a documentary verification.
+
+## Worked Example
+
+Claims: "SOC 2 Type II certified for the analytics platform", "ISO 27001 certified", "breach notification within 72 hours". Supplied: a Type II report naming the analytics platform with a coverage period ending 2026-06-30, an ISO certificate with a scope statement and expiry in 2027, and an agreement security exhibit stating 72 hours.
+
+Verdicts: all three supported. Notes recorded: zero auditor exceptions, cloud infrastructure under the carve-out method with provider controls separate, two reviewed subprocessors, and user controls for SSO plus quarterly access review left with our own team. The reviewer accepts the residual risk and tracks the user-control checklist internally; no legal certification is issued.
+
+Fixture check: `fixtures/vendor-assurance-good.md` yields `RESULT: PASS`, exit code 0. `fixtures/vendor-assurance-bad.md` yields `RESULT: FAIL` with missing scope, missing expiry, missing subprocessor list, and missing breach SLA, exit code 1.
+
+## Output Contract
+
+- Claim verification matrix: claim ID, vendor wording, source document with page or section, verdict, evidence detail.
+- Report scope summary: period tested, services in scope, exceptions, carve-outs, relevant user controls.
+- Document freshness table comparing period end and expiry against the review date and any bridge letter.
+- Gap and follow-up worklist for the vendor security contact and for internal control owners.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_vendor_assurance.py <packet> --format text --dry-run` and confirm exit code 0 with no blockers.
+- Re-run with `--format json` to attach the matrix to the procurement record.
+- Confirm every claim cites a document locator and that no verdict rests on marketing text alone.
+- Confirm each cited path exists: `scripts/audit_vendor_assurance.py`, `references/vendor-assurance-rubric.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
+
+## Stop / Escalate / Degraded Mode
+
+STOP if the only evidence is a marketing badge or an unreturned questionnaire: mark the claim source missing and do not treat the badge as report evidence.
+
+STOP before providing a formal legal compliance determination; deliver documentary verification for security and compliance reviewers instead.
+
+ESCALATE to the security lead and legal when a vendor processing restricted data, such as health or financial records, shows a scope mismatch or expired coverage.
+
+**Degraded mode:** if the full report is restricted and only a bridge letter plus opinion summary is supplied, verify only the period and scope stated there and mark control exceptions source missing. When a vendor claims ISO compliance without a certificate number, record the claim verbatim and mark the certificate fields unverified. If only a penetration-test executive summary exists, note that it omits reproduction evidence and request an attestation letter with test dates and open-finding status. After lost session context, re-anchor on the supplied packet before changing findings.
+
+## Gotchas
+
+- A bridge letter covers the gap period only; it does not extend the original opinion.
+- Certificate expiry and report period end are different dates; check both.
+- A rep letter or self-assessment is not an attestation, whatever the PDF header says.

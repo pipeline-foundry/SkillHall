@@ -1,59 +1,94 @@
 ---
 name: threat-intel-triangulator
-description: "Triangulates public threat-intelligence reports and actor-attribution claims across independent sources, separating shared-indicator overlap from circular vendor echo and stale IOCs Use when you have multiple threat reports, advisories, or vendor blogs making overlapping claims about a campaign, actor, or indicator and need a calibrated synthesis for defenders Do not use for building system threat models for architecture (route to security/threat-model-facilitator), executing offensive reconnaissance, checking single-PDF internal prose consistency, or operational incident containment."
+description: "Triangulates public threat-intelligence reports and actor-attribution claims across independent sources, separating genuine corroboration from circular vendor echo, shared-indicator overlap, and stale indicators. Use when several reports, advisories, or vendor blogs make overlapping claims about a campaign, actor, or indicator set and a calibrated defensive synthesis is needed. Do not use for building architecture threat models, active reconnaissance or offensive work, internal prose consistency checks, or live incident containment."
 license: MIT
+compatibility: "agentskills.io/v1"
 metadata:
-  version: "1.0.0"
+  version: "1.2.0"
   spec: "agentskills.io/v1"
-  category: "security"
-  tags: "threat-intelligence,attribution-confidence,ioc-triage,source-echoes,defensive-research"
-  status: "VERIFIED"
+  domain: "security"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Threat Intel Triangulator
 
-Threat intelligence is full of shared victim lists, recycled hashes, and vendors citing each other's attribution guesses. Distinguish independent primary observation from shared telemetry and downgrade attribution language to match evidence. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Threat intelligence recycles victim lists, hashes, and vendors citing each other. Separate independent primary observation from shared telemetry, and downgrade attribution language to what the evidence supports.
 
-## Inputs
-- Threat reports/advisories with titles, publishers, publication dates, and URLs (vendor blogs, CISA/joint advisories, incident disclosures)
-- Shared IOCs (hashes, domains, IPs), malware family names, campaign labels, and attributed actor names
-- Reported incident timelines, victim counts, and TTP lists
-- Confidence wording used by original publishers (e.g., 'assess with moderate confidence')
+Honest status: Layer-1 static contract with verifier-backed depth. The deterministic verifier and the domain rubric exist and are cited below; empirical effectiveness is unmeasured and this revision carries no empirical verification badge.
+
+## Inputs Expected
+
+- Threat reports and advisories with publisher, publication date, and URL.
+- Indicators: hashes, domains, IP addresses, with first-seen and last-seen dates where available.
+- Malware family names, campaign labels, and attributed actor names as published.
+- Reported timelines, victim counts, and TTP lists.
+- Each publisher's own confidence wording, preserved verbatim.
 
 ## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `search_corpus` to cross-match SHA-256 hashes, domains, victim names, and timestamps across reports.
-- - `check_ref` to trace whether vendors cite each other's blogs or share one upstream incident.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
 
-## Execution protocol
-1. Inventory sources by independence tier: Primary incident victim disclosure / law-enforcement advisory with case data vs Vendor with first-party telemetry vs Vendor citing another vendor's public report vs Aggregator/news summary.
-2. Build Echo & Origin Graph: link reports citing the same upstream vendor blog, incident victim, or shared sandbox submission — count reports sharing one unconfirmed origin as ONE echo cluster for attribution purposes.
-3. Separate Indicator Reuse from Actor Identity: shared infrastructure/IP or malware family family-string overlap proves tooling/infrastructure overlap at best, NOT actor identity (commodity malware or shared hosting/VPS reused by multiple groups -> tag `INFRASTRUCTURE_OVERLAP_ONLY`).
-4. Cross-check time periods on IOCs: an IP seen as C2 in 2022 may belong to a different tenant in 2025 (shared hosting/ISP dynamic IP) — flag IOCs older than 90 days or without first-seen/last-seen window for defensive blocklists as `IOC_DECAY_RISK`.
-5. Reconcile timeline and victim-count claims using contradiction classes (`DIRECT_CONTRADICTION`, `TIME_PERIOD_MISMATCH`, `DEFINITION_MISMATCH`, `UNRESOLVED_DISCREPANCY`): preserve exact numbers and dates side by side instead of averaging victim counts.
-6. Calibrate actor attribution verdict using source consensus wording: preserve publisher hedges (`low/moderate/high confidence` or `suspected`) and never upgrade 'possible overlap with group X' into 'Group X carried out attack' — assign synthesis confidence `SUPPORTED_CONSENSUS` / `SINGLE_SOURCE_CLAIM` / `CONTESTED` / `UNRESOLVED`.
-7. Produce defensive action guidance safe for defenders: high-confidence IOCs with fresh last-seen windows for threat-hunting queries (hunt before block), TTP-based detection ideas (behavior over brittle hashes), and escalation note to IR team for active compromise.
+- `list_workspace` to enumerate supplied reports, advisories, and indicator feeds.
+- `read_target` to inspect report bodies, indicator tables, and cited sources with locators.
+- `search_corpus` to cross-match hashes, domains, and victim names across reports.
+- `check_ref` to trace whether sources cite each other or share one upstream incident.
+- `run_verifier` to execute `scripts/audit_threat_intel.py` and capture raw output.
+- `emit_report` to deliver the source table, reconciliation matrix, and calibrated assessment.
 
-## STOP and escalation
-- STOP before recommending automatic blocking of shared infrastructure IPs, CDNs, cloud provider ranges, or residential IPs without checking false-positive blast radius — tag `BLOCK_BLAST_RADIUS_HIGH`.
-- Never fabricate IOCs, hashes, domains, actor aliases, or report URLs; mark missing first/last-seen dates [UNRESOLVED].
-- Do not provide operational attack guidance, target lists, or exploit instructions — strictly defensive synthesis.
-- ESCALATE immediately to incident response owner (`[ESCALATE]`) if reports match active compromise indicators in user's own network logs.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Execution Protocol
 
-## Output contract
-- Source & Independence Table (source, publisher, date, origin tier, upstream echo links)
-- Claim Reconciliation Matrix (claim/IOC, Source A value+date, Source B value+date, classification, status tag)
-- Calibrated Attribution Summary (preserved confidence wording, `SUPPORTED_CONSENSUS` / `SINGLE_SOURCE_CLAIM` / `CONTESTED` / `UNRESOLVED` tags)
-- Defensive Hunting Recommendations (hunt-before-block guidance, IOC decay flags, TTP focus areas) and escalation items
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. Inventory each source by independence: primary victim or law-enforcement disclosure, vendor with first-party telemetry, vendor citing another vendor, or aggregator summary.
+2. Build an echo map: reports sharing one upstream origin, victim, or sandbox submission count as one cluster, never as independent corroboration.
+3. Separate indicator reuse from actor identity: shared infrastructure or family strings prove tooling overlap at most.
+4. Check indicator freshness: an address seen as command-and-control two years ago may belong to a different tenant today; flag indicators older than 90 days as decay risk.
+5. Reconcile timeline and victim counts by preserving exact numbers and dates side by side under a named contradiction class; never average conflicting counts.
+6. Calibrate the attribution verdict to source consensus and preserve publisher hedges; never upgrade a possible overlap into an attribution of responsibility.
+7. Produce defensive guidance safe for defenders: hunt before block, TTP-based detections over brittle hashes, and an escalation note to incident response when compromise matches.
 
-## Degraded-mode fallback
-- When full reports are behind vendor paywalls and only blog summaries exist, tag claims `SECONDARY-ONLY` and cap attribution confidence below publisher original.
-- If IOC timestamps (first-seen/last-seen) are missing, assume decay risk unknown and mark IOCs unsuitable for auto-block until dated telemetry confirmed.
-- For large report bundles, reconcile one claim dimension per pass (timeline, victims, IOCs, attribution) and maintain a cumulative source-locator ledger on disk.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes / Anti-Patterns
+
+- Counting three vendor blogs that all quote one initial post as three independent confirmations.
+- Shipping an undated IP or domain straight to a perimeter blocklist.
+- Automatic blocking of shared CDN, cloud, or residential ranges with no blast-radius assessment.
+- Treating shared malware strings or hosting as proof of actor identity.
+- Averaging victim counts instead of recording the contradiction.
+- Inventing hashes, actor aliases, or report URLs to fill a matrix cell.
+
+## Worked Example
+
+Sources: a vendor blog with first-party telemetry, and a joint government advisory with separate victim telemetry. Neither cites the other, so they count as two independent sources and the corroboration statement is recorded.
+
+Indicators: a domain and an IPv4 address, both with first-seen and last-seen dates inside 90 days of the report date. Verdict: supported consensus at moderate confidence, preserving both publishers' hedging. Attribution is limited to infrastructure overlap because the domain resolves through shared CDN infrastructure, so automatic blocking is refused on blast-radius grounds and hunting queries are recommended instead.
+
+Fixture check: `fixtures/threat-intel-good.md` yields `RESULT: PASS`, exit code 0. `fixtures/threat-intel-bad.md` yields `RESULT: FAIL` with single-source, missing confidence, missing TLP, and missing indicator timestamp blockers, exit code 1.
+
+## Output Contract
+
+- Source and independence table: source, publisher, date, origin tier, upstream echo links.
+- Claim reconciliation matrix: claim or indicator, each source value with date, contradiction class, status.
+- Calibrated attribution summary with preserved confidence wording and a synthesis tag.
+- Defensive hunting recommendations: hunt-before-block guidance, decay flags, TTP focus areas.
+- Escalation items and explicit status tags on every material claim.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_threat_intel.py <report> --format text --dry-run` and confirm exit code 0 with no blockers.
+- Re-run with `--format json` when the indicator set feeds downstream tooling.
+- Confirm every indicator carries first-seen and last-seen dates and a TLP marking.
+- Confirm each cited path exists: `scripts/audit_threat_intel.py`, `references/threat-intel-rubric.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
+
+## Stop / Escalate / Degraded Mode
+
+STOP before recommending automatic blocking of shared infrastructure, CDN, cloud provider, or residential ranges without a blast-radius assessment.
+
+STOP and escalate immediately to the incident response owner when supplied indicators match active compromise in the defender's own logs.
+
+ESCALATE when a synthesis would be presented as an attribution of responsibility that the sources do not support.
+
+**Degraded mode:** when full reports are paywalled and only summaries exist, tag the claims secondary-only and cap attribution confidence below the publisher's original. If indicator timestamps are missing, mark them unsuitable for automatic blocking until dated telemetry is confirmed. For large bundles, reconcile one claim dimension per pass and keep a cumulative source-locator ledger. After lost session context, re-anchor on the active sources and the saved synthesis before changing findings.
+
+## Gotchas
+
+- Two advisories that quote the same victim disclosure are one cluster, however differently they read.
+- A recent blog mentioning an old address does not make that address fresh; judge by last-seen, not publication date.
+- A family-name mismatch between vendors is a definition mismatch, not necessarily a contradiction.

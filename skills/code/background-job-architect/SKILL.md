@@ -1,67 +1,92 @@
 ---
 name: background-job-architect
-description: "Designs or audits the delivery contract for background work: how jobs are queued, leased, retried, deduplicated, poisoned, replayed and observed. Use when specifying worker concurrency, backoff, visibility timeouts, dead-letter handling or replay safety for asynchronous jobs. Do not use for CI job troubleshooting, API request idempotency contracts, or transaction interleaving analysis."
+description: "Design or audit the delivery contract for background work: enqueue path, idempotency key, lease and visibility timeout, bounded retry with jitter, poison-message routing, replay, and queue observability. Use when specifying worker concurrency, backoff, dead-letter handling, or replay safety for asynchronous jobs. Do not use for CI job troubleshooting, API request idempotency contracts, or transaction interleaving analysis."
 license: MIT
+compatibility: "agentskills.io/v1; Python 3.10+ stdlib verifier, no network"
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
   spec: "agentskills.io/v1"
   category: "code"
   tags: "background-jobs,queueing,retry-backoff,poison-handling,observability"
-  status: "VERIFIED"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Background Job Architect
 
-Specify a bounded, observable, replay-safe background job execution contract from enqueue through terminal failure. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Produce or audit a background job delivery contract that survives duplicate delivery, worker crashes, poison payloads, and operator replay. Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
-## Inputs
+## Inputs Expected
 
-- Job purpose, payload, side effects and required completion semantics
-- Queue or broker capabilities and current worker lease and ack semantics
-- Failure tolerance, retry horizon, concurrency limits and replay requirements
-- Observability signals and operational ownership
+- Job type, payload schema, producing transaction or event, and expected volume.
+- Broker or queue technology and its delivery semantics (at-least-once, ordering, visibility timeout defaults).
+- Consumer side effects and the business identity that makes them idempotent.
+- Operator tooling available for inspection, replay, and dead-letter handling.
 
 ## Abstract Capability Contract
 
-- `read_target` to inspect the supplied brief, source artifacts and binding constraints.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to preserve provenance, distinguish observations from assumptions, and confirm the requested output against its constraints.
-- `emit_report` to deliver the decisions, findings or proposed work with evidence and next action.
+- `read_target` to inspect the supplied job spec and broker configuration.
+- `run_verifier` to execute `scripts/audit_job_contract.py` and record deterministic findings.
+- `verify_state` to separate what the spec states from what the broker actually guarantees.
+- `emit_report` to deliver the contract, the grading, and the open evidence gaps.
 
-## Execution protocol
+## Protocol
 
-1. Classify the delivery semantics required for the side effect, usually at-least-once, and make handlers idempotent with a durable job or effect key.
-2. Define lease acquisition, visibility timeout, heartbeat or extension and ack timing relative to maximum work duration; prevent ack after lease loss.
-3. Specify retry policy: retryable versus terminal errors, exponential backoff with jitter, maximum attempts and retry horizon aligned to business freshness.
-4. Separate poison handling from ordinary retries: cap attempts, preserve payload and error context, move to dead-letter or quarantine, and document inspection and replay.
-5. Define replay procedure: select jobs by key and time, reset state safely, deduplicate effects, and avoid replaying terminal successes blindly.
-6. Set bounded concurrency per worker and per tenant or partition, plus fairness and ordering constraints if required.
-7. Name metrics, logs and traces and alerts: queue age, attempts, lease expiries, poison count, dead-letter depth, duplicate-effect detections and throughput or latency.
+1. Name the producer and the exact commit point of the enqueue. State whether the enqueue is transactional (outbox) or fire-and-forget across a process boundary.
+2. Define the idempotency key from business identity plus revision, and state where the consumer enforces it.
+3. Set the lease or visibility timeout above the p95 handler duration and specify the heartbeat interval.
+4. Bound the retry policy: attempt count, exponential backoff base, cap, and jitter strategy. Name the terminal action.
+5. Route poison payloads to a dead-letter queue on validation failure without consuming the retry budget.
+6. Document replay: who triggers it, which identity is reused, and how double effects are prevented.
+7. Specify observability: queue depth, oldest-message age, attempts histogram, dead-letter growth, and alert thresholds.
+8. Run the verifier and grade every unresolved item.
 
-## STOP and escalation
+## Failure Modes / Anti-Patterns
 
-- Stop when the queue contract, retry and poison policy, concurrency bounds and observability are specified with explicit assumptions.
-- If broker capabilities are missing, choose a conservative at-least-once design and mark lease or visibility features as provisional.
+- `fire and forget` dispatch with no persisted job record: crash equals silent loss.
+- Random per-attempt deduplication id: deduplication is defeated by construction.
+- Visibility timeout shorter than the task: the broker duplicates work by design.
+- Acknowledge before the side effect is durable: a crash loses the job.
+- `retry forever` on a permanently failing payload: the partition is blocked for everyone.
+- Fixed-delay retries with no jitter: synchronized retry stampede.
+- "An engineer can look at the queue" presented as observability.
+- Placeholders (`TBD`, `TODO`, `FIXME`) left in the operator runbook of a live queue.
 
-## Output contract
+## Worked Example
 
-- Job lifecycle contract: enqueue, lease, heartbeat, ack or nack, retry, quarantine and replay
-- Idempotency key or effect ledger and duplicate-prevention rule
-- Backoff, attempt cap, concurrency bounds and poison thresholds
-- Observability and verification plan for crashes, lease expiry, retries and replay
+Raw request: "Send invoice emails from the billing API; email provider is flaky."
 
-## Degraded-mode fallback
+Contract excerpt: enqueue `invoice.email` from the billing outbox after commit with key `invoice:{id}:{revision}`; 120-second visibility timeout renewed by a 30-second heartbeat; exponential backoff from 5 seconds with full jitter capped at 10 minutes; maximum attempts 5 then dead-letter; schema-invalid payloads parked immediately; replay re-enqueues the original payload and the sender deduplicates on `invoice_id`; alerts on dead-letter growth above 5 in 10 minutes and oldest-message age above 15 minutes.
 
-- If the broker offers no delayed retries or dead-letter support, specify application-managed retry records and quarantine with a scheduler.
-- If side effects are not idempotent and cannot be made so, require a reconciliation or compensation step and flag the risk.
-- If an artifact, test or measurement is unavailable, state that evidence is pending; do not claim a live or empirical result.
-- After lost session context, re-read the supplied source and current decisions before continuing when a workflow is stateful.
+Fixture check: `fixtures/job-contract-good.md` passes with exit code 0. `fixtures/job-contract-bad.md` fails with `missing-idempotency`, `missing-lease-timeout`, `missing-backoff`, `missing-max-attempts`, `missing-dead-letter`, `missing-replay`, `missing-observability`, `unbounded-retry`, and `placeholder` blockers, exit code 1.
 
-## Craft or technical reference
+## Output Contract
 
-[Microsoft Azure Architecture Center: Competing Consumers](https://learn.microsoft.com/azure/architecture/patterns/competing-consumers) — message processing tradeoffs.
+- Delivery contract: producer, enqueue semantics, idempotency key, lease and heartbeat, retry policy with jitter and cap, terminal action.
+- Poison and replay procedure with the operator steps and the double-effect guard.
+- Observability list with metric names and alert thresholds.
+- Graded findings (BLOCKER / WARN / INFO) each tied to a concrete failure scenario.
 
-## Fixtures
+## Verification Before Finishing
 
-- `fixtures/trigger-suite.json`
-- `fixtures/eval-suite.json`
+- Run `python scripts/audit_job_contract.py fixtures/job-contract-good.md --format text --dry-run` and confirm exit code 0.
+- Run `python scripts/audit_job_contract.py fixtures/job-contract-bad.md --format text --dry-run` and confirm exit code 1 with the blocker list above.
+- Re-run against the reviewed contract with `--format json` and reconcile every blocker into the report.
+- Confirm `references/job-delivery-rubric.md`, `fixtures/trigger-suite.json`, and `fixtures/eval-suite.json` exist before citing them.
+
+## STOP / Escalate Rules
+
+STOP and escalate when:
+
+- The broker's delivery semantics are unknown or disputed (the whole contract rests on them).
+- The consumer side effect is genuinely non-idempotent and cannot be made idempotent (for example an external API with no idempotency key); this is a product decision, not a wording fix.
+- The task demands replaying live production dead letters; that is an operational action requiring human authorization.
+
+Do not use this skill for CI pipeline failures or for request-level idempotency on synchronous APIs.
+
+## Degraded-Mode Fallback
+
+- If the broker configuration is unavailable, audit the written contract only and mark every broker claim as `unverified`.
+- If the verifier cannot run, apply `references/job-delivery-rubric.md` manually and state that the deterministic gate did not execute.
+- If only partial evidence exists, issue a conditional contract with the smallest set of checks needed before enabling production traffic.
+- After lost session context, re-read the contract and open findings before continuing.

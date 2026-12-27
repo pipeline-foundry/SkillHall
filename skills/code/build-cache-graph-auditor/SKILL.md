@@ -1,60 +1,90 @@
 ---
 name: build-cache-graph-auditor
-description: "Audits monorepo build graphs, incremental caches, and affected-only CI selection for stale-cache risks, missing transitive inputs, dependency cycles, and dropped dependent tests Use when reviewing a monorepo, task runner, or CI cache configuration and needing evidence that cache keys include all transitive inputs, affected-only runs include dependents, and package graph ordering is acyclic Do not use for auditing Dockerfiles, IaC, or CI workflow security permissions (route to ops/infra-ci-auditor), diagnosing flaky nondeterministic tests (route to ops/ci-flakiness-triage), auditing test suite coverage gaps (route to code/test-suite-auditor), or designing module boundaries from scratch (route to code/modular-architecture-designer)."
+description: "Audit monorepo build graphs, incremental caches, and affected-only CI selection for stale-cache risk, incomplete transitive inputs, dependency cycles, and skipped dependent tests. Use when reviewing a monorepo, task runner, or CI cache configuration and needing evidence that cache keys cover every input and affected-only runs include dependents. Do not use for auditing Dockerfiles or CI security permissions, diagnosing flaky nondeterministic tests, auditing coverage gaps, or designing module boundaries from scratch."
 license: MIT
+compatibility: "agentskills.io/v1; Python 3.10+ stdlib verifier, no network"
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
   spec: "agentskills.io/v1"
   category: "code"
   tags: "build-cache,monorepo-graph,affected-tests,cache-keys,ci-correctness"
-  status: "VERIFIED"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Build Cache & Graph Auditor
 
-A cache is a correctness bet on inputs; audit whether the key covers every transitive input and whether affected-only selection keeps dependents, because both failures ship stale artifacts silently. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Audit whether a monorepo build graph and its cache can be trusted: correct ordering, complete keys, verified restores, and affected-only selection that includes dependents. Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
-## Inputs
-- Package graph or workspace manifests and import paths
-- Task runner and cache configuration, including cache key inputs, restore keys, and scopes
-- CI workflow cache restore and save rules, lockfiles, and affected-change or test-selection configuration
+## Inputs Expected
+
+- Workspace or task-runner configuration declaring packages, tasks, and dependencies.
+- CI cache configuration: key expression, restore keys, write policy per branch, and remote cache settings.
+- Affected-only selection logic and the changed-file mapping.
+- Recent incidents: stale artifacts, missed tests, cache corruption, or non-reproducible builds.
 
 ## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `trace_graph` to build the package dependency graph from workspace manifests and imports.
-- - `inspect_cache_keys` to inspect cache key inputs, restore keys, and cache scopes.
-- - `compute_affected` to compute affected packages for a sample change and compare with CI selection rules.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
 
-## Execution protocol
-1. Map the Package Graph: build the dependency graph from workspace manifests and imports; detect cycles (`DEPENDENCY_CYCLE`) and implicit undeclared dependencies (`UNDECLARED_DEPENDENCY`) that caches and affected selection will miss.
-2. Audit Cache Key Inputs: for each cache or task key verify it includes package source, transitive workspace dependency outputs, lockfile and version, environment or toolchain version, and relevant config; flag `MISSING_TRANSITIVE_INPUT`, `MISSING_LOCKFILE_INPUT`, `MISSING_TOOLCHAIN_INPUT`, or `UNSCOPED_CACHE_KEY`.
-3. Audit Cache Scope and Poisoning: check cache sharing across branches and pull requests and whether untrusted pull requests can write cache entries consumed by protected branches (`CACHE_POISONING_RISK`); check whether restore keys allow fallback to stale partial matches (`STALE_RESTORE_KEY`).
-4. Audit Affected-Only Selection: simulate a change to a shared leaf package and verify dependents across workspace boundaries are selected; missing dependents are `AFFECTED_GRAPH_GAP`; check deleted or moved package handling and root config invalidation (`ROOT_CONFIG_NOT_INVALIDATING`).
-5. Audit Output Declarations: verify each task declares its output paths and that undeclared outputs such as generated code or type stubs do not leak into builds (`UNDECLARED_OUTPUT`); check that restored outputs match fresh outputs where evidence is supplied.
-6. Write the Remediation Plan: for each finding give the exact cache key change, graph edge fix, or affected rule update; rank stale-cache correctness risks above cost savings; require owner confirmation before changing shared cache scopes.
-7. Emit the Audit Receipt: table of packages and cache entries with key coverage checklist and status `SAFE` / `STALE_RISK` / `[UNRESOLVED]`, plus the simulated affected-change output showing expected versus actual selection.
+- `read_target` to inspect the build graph and cache configuration as supplied.
+- `run_verifier` to execute `scripts/audit_build_cache.py` and record deterministic findings.
+- `verify_state` to separate the declared key inputs from the inputs actually hashed.
+- `emit_report` to deliver graded findings with the exact config location for each.
 
-## STOP and escalation
-- STOP and flag `STALE_RISK` when a cache key omits a transitive workspace dependency or lockfile input; do not approve cache reuse as safe.
-- Never claim affected-only CI is correct without tracing at least one change through the full dependent graph.
-- Do not edit shared cache scopes or force cache invalidation without owner confirmation.
-- If cache config or graph manifests are not supplied, mark affected checks `[UNRESOLVED]`.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Protocol
 
-## Output contract
-- Package Graph Summary (nodes, cycles, undeclared edges)
-- Cache Key Coverage Matrix per cache or task (source, transitive dependencies, lockfile, toolchain, config) with `PASS` or `MISSING_*`
-- Cache Scope and Poisoning findings (`CACHE_POISONING_RISK`, `STALE_RESTORE_KEY`)
-- Affected-Only Simulation result (`AFFECTED_GRAPH_GAP`, `ROOT_CONFIG_NOT_INVALIDATING`) and remediation plan
-- Audit Receipt with `SAFE` / `STALE_RISK` / `[UNRESOLVED]`
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. Reconstruct the task graph from configuration and confirm it is declared and acyclic, with a stated topological execution order.
+2. Enumerate the cache key inputs and check each against the real build inputs: sources, transitive dependency outputs, lockfile, toolchain, runner, platform, and environment-affecting flags.
+3. Check restore behaviour: digest recomputation, eviction on mismatch, and whether prefix restore keys can return partial artifacts.
+4. Check the write policy: which branches write the shared cache, and whether feature branches are restricted to a scoped namespace.
+5. Check affected-only selection: reverse dependency expansion, shared-configuration triggers, and recording of skipped projects.
+6. Run the verifier, then grade every unresolved item as BLOCKER, WARN, or INFO with the concrete failure it permits.
 
-## Degraded-mode fallback
-- If only manifests are supplied without CI or cache configuration, complete the graph analysis and mark cache checks `[UNRESOLVED]`.
-- If task outputs cannot be observed, list declared outputs and mark byte-identity verification `[UNRESOLVED]`.
-- If affected selection rules are implicit in a third-party service, document assumptions and flag them `[UNRESOLVED]`.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes / Anti-Patterns
+
+- Cache hit produced by a key that omits the lockfile or toolchain, so a build reuses a different dependency tree.
+- Caching a package on its own sources while a dependency's output changed.
+- Wildcard or constant cache key, which is indistinguishable from no cache at all.
+- Restoring the newest matching archive and trusting its completeness.
+- Affected-only runs that skip the dependents of a changed package, producing a false green.
+- Feature branches writing the shared production cache, poisoning every later build.
+- Placeholders (`TBD`, `TODO`, `FIXME`) left in a cache spec that CI already consumes.
+
+## Worked Example
+
+Input: "CI caches `node_modules` keyed on the commit SHA; affected builds run only the changed packages' tests."
+
+Findings: `missing-toolchain-input` and `missing-lockfile-input` (the key ignores the dependency tree, so a lockfile bump reuses stale modules), `affected-missing-dependents` (consumers of a changed package never run), and `missing-restore-verification`. Repaired key: SHA-256 over task name, source hashes, transitive dependency outputs, lockfile, toolchain, runner version, and platform; affected set expanded through reverse dependency edges; restore verified by digest recomputation.
+
+Fixture check: `fixtures/build-cache-good.md` passes with exit code 0. `fixtures/build-cache-bad.md` fails with `missing-task-graph`, `cache-key-wildcard`, `missing-lockfile-input`, `missing-transitive-inputs`, `missing-cycle-check`, `affected-missing-dependents`, `missing-restore-verification`, and `placeholder` blockers, exit code 1.
+
+## Output Contract
+
+- Graph verdict: declared or implicit, acyclic or not, execution order and concurrency model.
+- Cache key audit table: input, present or missing, consequence if missing.
+- Restore and write-policy verdict with corruption handling.
+- Affected-only verdict including dependents and skipped-project evidence.
+- Graded findings each tied to a concrete false-green or stale-artifact scenario.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_build_cache.py fixtures/build-cache-good.md --format text --dry-run` and confirm exit code 0.
+- Run `python scripts/audit_build_cache.py fixtures/build-cache-bad.md --format json --dry-run` and confirm exit code 1 with the blocker list above.
+- Reconcile every blocker into the report with the config location that must change.
+- Confirm `references/build-cache-rubric.md`, `fixtures/trigger-suite.json`, and `fixtures/eval-suite.json` exist before citing them.
+
+## STOP / Escalate Rules
+
+STOP and escalate when:
+
+- The key expression is generated dynamically (a script or plugin) and its inputs cannot be read from configuration; request the generated expression instead of guessing.
+- A stale-cache incident is suspected in production and reproducing it requires a cache purge; that is an operational action needing human authorization.
+- Ownership of the build graph is split across teams and the graph cannot be reconstructed from one source of truth.
+
+Do not use this skill for container image layers, infrastructure provisioning, or flaky test triage.
+
+## Degraded-Mode Fallback
+
+- If only CI logs are available, infer the key expression from log lines, mark every inferred field `inferred`, and state that configuration was not read.
+- If the verifier cannot run, apply `references/build-cache-rubric.md` manually and state that the deterministic gate did not execute.
+- If part of the graph is unavailable, audit the reachable subset and list unreachable packages as an explicit evidence gap.
+- After lost session context, re-read the graph config and open findings before continuing.

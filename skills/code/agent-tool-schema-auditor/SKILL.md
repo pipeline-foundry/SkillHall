@@ -1,58 +1,103 @@
 ---
 name: agent-tool-schema-auditor
-description: "Audits machine-callable tool and function parameter schemas for ambiguous units, timezone rules, null-versus-omitted semantics, mutating defaults, and missing dry-run or idempotency hints Use when an agent or coding workflow calls typed tools via JSON schemas and you need parameters whose meaning an automated caller cannot misinterpret Do not use for auditing auth permissions or side-effect security boundaries (route to security/agent-tool-boundary-auditor), checking REST OpenAPI backward compatibility (route to code/api-contract-checker), or designing prompt wording."
+description: "Audit machine-callable tool and function parameter schemas for caller ambiguity, missing units, unstated timezones, omitted-versus-null semantics, missing mutation guards, and unbounded limits. Use when an agent workflow calls typed tools via JSON schemas and a parameter could be misread by an automated caller. Do not use for auditing authorization or side-effect security boundaries, checking REST or OpenAPI backward compatibility, or designing prompt wording."
 license: MIT
+compatibility: "agentskills.io/v1; Python 3.10+ stdlib verifier, no network"
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
   spec: "agentskills.io/v1"
   category: "code"
-  tags: "tool-schema,parameter-contracts,agent-ergonomics,semantic-contract,json-schema"
-  status: "VERIFIED"
+  tags: "tool-schema,parameter-contracts,semantic-contract,json-schema"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Agent Tool Schema Auditor
 
-Humans tolerate sloppy function docs; autonomous callers guess wrong at scale. Audit parameter contracts for machine-deducible semantics, not good intentions. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Static, deterministic review of a tool schema that an automated caller must be able to use without asking follow-up questions. Empirical effectiveness on live model call accuracy is unmeasured; this revision carries no empirical verification badge.
 
-## Inputs
-- Tool definitions with name, JSON parameter schema, and docstring descriptions
-- Sample tool-call payloads and recorded failure traces from agent runs
-- Server implementation defaults for omitted or null arguments
-- Mutability classification of each tool (read-only, reversible write, irreversible write, spend)
+## Inputs Expected
+
+- The tool schema as JSON (or the equivalent TypeScript/Python declaration) plus the sibling tool list it competes with.
+- Call-side constraints: which parameters are required by the product flow, which are optional with defaults, and which operations mutate external state.
+- Known failure history: malformed calls, wrong units, wrong timezones, accidental writes.
 
 ## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `check_ref` to cross-check schema defaults against implementation defaults and enum descriptions.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
 
-## Execution protocol
-1. Inventory every parameter across tools and record name, JSON type, required status, default value (schema vs server), and units/timezone implied by doc text.
-2. Audit numeric and temporal parameters for unit and clock explicitness: flag fields named `timeout`, `duration`, `amount`, or `date` lacking unit suffix or explicit unit field (e.g., `timeout` without `_ms`/`_s` or `unit` enum) as UNIT_AMBIGUITY, and timestamps without timezone policy as TIMEZONE_AMBIGUITY.
-3. Compare omitted versus null behavior: where omitting `limit` uses server default 100 but `limit: null` throws or means unlimited, flag NULL_OMIT_CONFLATION and require nullable/explicit semantics stated in schema.
-4. Check mutating defaults on write/spend tools: any destructive or billing parameter defaulting to execute (for example `force: true` default, `dry_run: false` with no confirm parameter, or `apply: true` default on config sync) as MUTATING_DEFAULT_RISK.
-5. Evaluate dry-run and idempotency parameter coverage: for tools classified reversible write or irreversible write, check for explicit `dry_run` (defaulting to true for first-call safety where appropriate, with stated default) and for non-idempotent POST-like operations check `idempotency_key` or `request_id` parameter.
-6. Audit enum, boolean, and description quality: flag negative booleans (`no_verify`, `disable_ssl`), multi-meaning `mode: string` without `enum`, magic string sentinels like `'none'` in an integer field, and descriptions that restate only the field name.
-7. Emit per-tool severity-ranked findings (`BLOCKER` for irreversible mutating defaults or unit money/time ambiguity, `MAJOR` for null/enum conflation, `MINOR` for description clarity) with exact corrected schema fragments in `propose_diff`.
+- `read_target` to inspect the supplied schema and sibling tool descriptions.
+- `run_verifier` to execute `scripts/audit_tool_schema.py` and record deterministic findings.
+- `verify_state` to keep observations (what the schema says) separate from assumptions (what the caller will infer).
+- `emit_report` to deliver graded defects with the exact JSON pointer for each one.
 
-## STOP and escalation
-- STOP before changing server code or live API schemas — deliver proposed schema patches via `propose_diff` only.
-- Do not certify that a schema is security-safe: permission and side-effect boundary review belongs to security/agent-tool-boundary-auditor.
-- STOP if tool implementation defaults cannot be inspected and are not supplied — mark default parity [UNRESOLVED] rather than assuming server matches schema.
-- ESCALATE to service owner when an existing public tool changes parameter meaning in a backward-incompatible way (route migration plan to API compatibility review).
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Protocol
 
-## Output contract
-- Per-tool parameter audit table (tool, parameter, severity, finding tag, evidence locator)
-- Concrete `propose_diff` JSON-schema patches (renamed unit-suffixed fields, enums, default corrections, `dry_run`/`idempotency_key` additions)
-- Null-versus-omitted semantics table per affected parameter
-- Breaking-change migration and owner escalation notes
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. Read the schema and enumerate every parameter with its type, description, default, and required status. Do not accept a parameter name as a substitute for a description.
+2. Run `scripts/audit_tool_schema.py` and treat every blocker as a defect that must be resolved, not re-negotiated.
+3. For numeric parameters, confirm the unit is written in the description (cents, milliseconds, count, ratio) and that bound-bearing parameters carry a `maximum`.
+4. For date/time parameters, confirm a timezone or an explicit wire format (ISO 8601 UTC, epoch seconds). "Local time" is a blocker.
+5. For optional parameters, confirm that omission has a stated meaning, that a `default` exists when omission substitutes a value, and that `null` is explained where it is accepted.
+6. For mutating tools, confirm a `dry_run`, `preview`, or `confirm` parameter and that the annotation set (`readOnlyHint`, `destructiveHint`) matches what the implementation does.
+7. Emit graded findings with the JSON pointer, the exact caller mistake the defect permits, and the smallest edit that removes it.
 
-## Degraded-mode fallback
-- If only JSON schemas are supplied without server code, audit declared schema descriptions and defaults and tag server-default parity [UNRESOLVED].
-- For non-JSON tool definitions (Python function signatures, TypeScript types), translate parameters to canonical parameter table before applying checks.
-- If mutability class is not stated by user, infer conservative mutability from name/verbs (`delete_`, `send_`, `charge_`, `update_`) and label inference [ASSUMED] for confirmation.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes / Anti-Patterns
+
+- Untyped parameter: the caller guesses between string and number and the server coerces silently.
+- Unit only in the name (`amount_cents`) with a description that says "amount to refund": the caller reads the description.
+- `force` instead of `dry_run`: urgency is communicated, reversibility is not.
+- Optional parameter with no default and no stated omission behaviour: the caller cannot tell "leave unchanged" from "set to false".
+- Required list naming properties that do not exist, or naming the same property twice.
+- Unbounded `limit`/`page_size`/`timeout`: a single call can exhaust the backend.
+- Placeholders (`TBD`, `TODO`, `FIXME`) or a UTF-8 BOM in an already-published schema file.
+
+## Worked Example
+
+Input parameter:
+
+```json
+{"amount": {"type": "number", "description": "How much to refund."}}
+```
+
+Verifier output (abridged):
+
+```
+RESULT: FAIL - 2 blocker(s)
+  1. [numeric-unit-missing] $.parameters.properties.amount - numeric parameter declares no unit
+  2. [optionality-ambiguous] $.parameters.properties.amount - optional parameter neither declares a default nor states the omitted-value behaviour
+```
+
+Repaired parameter:
+
+```json
+{"amount_cents": {"type": "integer", "minimum": 1, "maximum": 500000,
+  "description": "Refund amount in cents, required; minimum 1, maximum equal to the invoice balance."}}
+```
+
+## Output Contract
+
+- Verdict: PASS or FAIL, with blocker, warning, and info counts.
+- One row per defect: check id, JSON pointer, observed text, caller mistake it permits, and the minimal repair.
+- Mutation-safety summary: which tools mutate, and which guard parameter or annotation protects them.
+- Explicit evidence gaps when part of the schema is not available for review.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_tool_schema.py fixtures/tool-schema-good.json --format text --dry-run` and confirm exit code 0.
+- Run `python scripts/audit_tool_schema.py fixtures/tool-schema-bad.json --format text --dry-run` and confirm exit code 1 with `param-missing-type`, `numeric-unit-missing`, `unbounded-limit`, `datetime-timezone-missing`, `array-missing-items`, `object-missing-properties`, `required-unknown-property`, and `mutating-without-dry-run` present.
+- Re-run against the reviewed schema with `--format json` and confirm the finding list matches the report.
+- Confirm the referenced files exist: `references/tool-schema-rubric.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
+
+## STOP / Escalate Rules
+
+STOP and escalate instead of editing when:
+
+- The schema is generated from a server-side type that is not supplied; report the defect at the pointer and request the generator input.
+- A parameter's semantics are contested between two consumers; do not pick one silently.
+- The tool mutates money, entitlements, or destructive storage and no dry-run path exists anywhere in the implementation; escalate as a product risk, not a wording fix.
+
+Do not add authorization, authentication, or tenancy checks to a schema review; route those to the security boundary skill.
+
+## Degraded-Mode Fallback
+
+- If only prose or TypeScript declarations are available, extract the parameter table by hand, mark each extracted field as `observed` or `inferred`, and run the verifier on a reconstructed JSON schema marked as reconstructed.
+- If the verifier cannot run (no Python), apply the rubric manually, cite `references/tool-schema-rubric.md` section numbers per finding, and state plainly that the deterministic gate did not execute.
+- After lost session context, re-read the reviewed schema and the open finding list before continuing.
