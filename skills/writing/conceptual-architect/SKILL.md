@@ -7,7 +7,7 @@ metadata:
   spec: "agentskills.io/v1"
   category: "writing"
   tags: "structure,argument,prerequisites,sequencing,outline,architecture"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
 ---
 
 # conceptual-architect

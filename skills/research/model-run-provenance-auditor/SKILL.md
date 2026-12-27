@@ -1,59 +1,110 @@
 ---
 name: model-run-provenance-auditor
-description: "Audits research experiments that use LLMs or agents in the loop for model snapshot pinning, prompt and context hashing, sampling parameters, and run-to-run variance evidence Use when you ran or are reviewing an LLM/agent-assisted study (summarization benchmark, synthetic data generation, model-graded eval) and need to know whether another team can re-run it meaningfully Do not use for auditing classic software environment packages and non-LLM seed reproducibility (route to research/reproducibility-auditor), executing the model runs yourself, or judging research novelty."
+description: "Audit LLM- and agent-in-the-loop research runs for provenance completeness: model snapshot pinning, full request-bundle hashing across system prompt, few-shot examples, retrieved context and tool schemas, decoding parameters, repeat-run variance, and grader provenance. Use when you ran or are reviewing an LLM-assisted study such as a summarization benchmark, synthetic data generation, or a model-graded eval, and need to know whether another lab could meaningfully re-run it from archived artifacts alone. Do not use for auditing classic software environments, dependency manifests, or non-model random seeds, for executing or paying for new model runs, for calibrating judge agreement and position bias, or for judging research novelty."
 license: MIT
+compatibility: "agentskills.io/v1 portable skill; offline evidence audit only, no paid inference"
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "research"
-  tags: "llm-provenance,run-reproducibility,model-snapshot,prompt-hashing,sampling-variance"
-  status: "VERIFIED"
+  tags: "llm-provenance,run-reproducibility,model-snapshot,request-bundle-hashing,sampling-variance,judge-provenance"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Model Run Provenance Auditor
 
-Prompting a model is not like calling a pure math function. Auditing LLM-in-the-loop research means recording exact model snapshot, full input context hash, decoding settings, and variance across repeats. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+**Package status:** `LAYER1_ONLY` · `depth_tier: playbook` · `empirical_tier: UNVERIFIED`. This package is a static contract only. No SHA-pinned promotion receipt is bound to this revision, so behavioral lift is unmeasured and this skill must never be labeled `VERIFIED`.
+
+Prompting a model is not calling a pure function. An audit answers one question: **can an independent lab reconstruct the exact input, the exact weights, and the exact decoding settings of every run, and then see the full spread of outcomes?** Severity grades, failure-mode tags, and the finishing checklist live in `references/model-run-provenance-rubric.md`; load it before grading any run.
+
+## Use when
+
+- A study, benchmark, or paper puts a model or agent in the loop and claims results other people should be able to reproduce.
+- You must verify snapshot pinning, request-bundle hashing, decoding parameters, repeat-run variance, or grader provenance.
+- A reviewer asks whether a floating-alias, best-of-N, or unarchived-prompt result can still carry its headline claim.
+
+## Do not use for
+
+- Classic software environments, dependency manifests, or non-model random seeds; route those to the reproducibility-auditor skill in the same research catalog.
+- Judge agreement calibration, blind order swaps, or position-bias statistics; route those to the eval-judge-calibrator skill in the same research catalog.
+- Executing, paying for, or simulating model runs; judging scientific novelty; writing grant narrative.
 
 ## Inputs
-- Study methodology notes, experiment configs (YAML/JSON), prompt template files, and run manifests/logs
-- Model identifiers, provider endpoints, pinned snapshot dates or model version IDs reported
-- Decoding/sampling parameters (temperature, top_p, top_k, seed, max_tokens) reported
-- Raw model output archives or aggregated scores with repeat-run indices
 
-## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `search_corpus` to locate model version strings, temperature settings, system prompt fragments, and repeat-run IDs across configs and logs.
-- - `run_verifier` to compute SHA-256 of local prompt/context artifact files and compare with hashes recorded in run manifests.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
+Experiment configs, prompt templates, run manifests, request and response archives, aggregated score tables, and any stated model identifiers, decoding parameters, or repeat indices. Anything not supplied is absent evidence, never a default.
 
-## Execution protocol
-1. Inventory Model Identity per run: exact model string reported (`gpt-...`? Vendor-neutral rule for our output: record model ID string verbatim as data inside audit table — allowed in output data strings, but avoid vendor token pitfalls in SKILL.md body: never write specific vendor tokens in SKILL.md prose! Write 'model identifier string' generically in SKILL.md prose and list examples like `model-snapshot-2026-05-01` in generic syntax), API endpoint/deployment identifier, knowledge-cutoff or snapshot date if stated, and quantization/adapter config if self-hosted.
-2. Check Model Pin Strength: distinguish `PIN_EXACT_SNAPSHOT` (immutable dated snapshot ID or local weights SHA-256 / HF revision commit hash recorded) from `PIN_FLOATING_ALIAS` (`latest` alias, floating `-latest` model alias or unpinned default API version) — flag `FLOATING_MODEL_ALIAS` high severity because provider silently updates floating aliases, making rerun read different model weights.
-3. Audit Prompt & Context Provenance (the hidden input!): verify that EVERY prompt layer is captured — system prompt, developer/task instructions, few-shot examples (exact order matters!), retrieved RAG context chunks + retrieval corpus index snapshot/version ID, tool schemas exposed to agent, and conversation history compaction/truncation settings — hashed as a combined canonical request bundle (`request_bundle_sha256`) AND archived verbatim outside secrets/PII scopes. Flag `PROMPT_PARTIAL_LOG` if only user question logged while system prompt or RAG top-k context is missing/unpinned!
-4. Check Decoding & Seed Parameters: temperature, top_p, top_k, max_output_tokens, presence/frequency penalties, and random seed recorded per run; warn that `seed` on hosted LLM APIs is often best-effort (non-deterministic batching/kernel non-associativity still yields different outputs even with fixed seed!) — tag deterministic-replay claims based on seed alone as `FALSE_DETERMINISM_ASSUMPTION` unless output equality verified empirically across reruns.
-5. Measure Repeat-Run Variance from raw output archives: if study ran `k` repetitions (recommend `k >= 3` as minimum repeatability reporting — cite Gate standard convention as threshold check, not measured truth), verify all `k` runs archived and compute/report spread metrics present in data (mean ± stddev, min/max range, pass^k pass rates on discrete graders — define pass^k vs pass@1 distinction cleanly: pass@1 average single-run success vs pass^k all-k-success or pass^k notation convention in registry: note registry `pass^k` refers to repeatability across k runs — specify exact formula convention in note rather than assuming!). Flag studies reporting only the **best-of-N cherry-picked run** (`CHERRY_PICKED_BEST_RUN` — compare number of runs archived vs number reported in paper!).
-6. Check Grader/Judge Provenance when LLM is also grader: judge model snapshot pinned, judge prompt version hashed, temperature=0 or stated temperature, position bias controls (order-swapped A/B judging or human-calibrated agreement sample size `n`) — delegate full judge agreement calibration to `research/eval-judge-calibrator` and cross-reference verdict rather than duplicating calibration math.
-7. Deliver Provenance Completeness Verdict per run: `REPLAY_READY` (all model, bundle hash, decoding, tool-schema, and `k`-run archives complete), `PARTIAL_REPLAY_RISK` (replay possible only approximately — floating alias or best-effort seed but raw outputs archived), or `UNREPLAYABLE_UNRECORDED` (model snapshot unpinned + prompts/context unarchived -> original run cannot be faithfully reconstructed).
+## Capability verbs
 
-## STOP and escalation
-- STOP before certifying bitwise determinism of LLM runs — probabilistic hardware/inference non-determinism persists; require empirical repeat-archive evidence.
-- Never run paid LLM API calls or incur model inference costs during audit — inspect logs/configs/files only.
-- Do not fabricate model snapshot dates, SHA hashes, or run-to-run standard deviations; mark missing runs `NOT_ARCHIVED` / `[UNRESOLVED]`.
-- ESCALATE to research lead when study's headline conclusion relies on a single unarchived floating-alias run with no prompts archived.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+`read_target` inspects the supplied artifacts. `list_workspace` enumerates available evidence. `search_corpus` locates identifiers, parameters, and repeat indices. `verify_state` binds each claim to an artifact locator. `emit_report` delivers the Output Contract below.
 
-## Output contract
-- Model Pin & Decoding Audit Table (run ID, model string verbatim, pin type `PIN_EXACT_SNAPSHOT` vs `PIN_FLOATING_ALIAS`, decoding params completeness)
-- Prompt/Context Bundle Completeness (system prompt, examples, RAG index pin, tool schemas, history settings — archived status and bundle hash check)
-- Repeat & Variance Summary (runs archived `k`, runs reported, variance spread or missing variance flag, `CHERRY_PICKED_BEST_RUN` or `FALSE_DETERMINISM_ASSUMPTION` flags)
-- Verdict tag per run (`REPLAY_READY` / `PARTIAL_REPLAY_RISK` / `UNREPLAYABLE_UNRECORDED`) and minimal recording schema additions (handoff judge calibration to `research/eval-judge-calibrator` when applicable)
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+## Protocol
 
-## Degraded-mode fallback
-- If raw prompt logs contain sensitive user data, compute SHA-256 hashes locally via `run_verifier` on redacted bundle plus record redaction manifest rather than pasting PII into report.
-- When only aggregated summary CSV is supplied without raw per-run outputs, mark per-run variance uncomputable and tag variance `[UNRESOLVED]`.
-- For self-hosted models without model weights hashes, record file sizes + quantization format and mark exact weights identity `[ASSUMED]` until weights digest computed.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+1. **Model identity per run.** Record the model identifier string verbatim as audit data, plus endpoint or deployment name, stated snapshot or knowledge-cutoff date, and quantization or adapter configuration for self-hosted weights.
+2. **Pin strength.** Classify each run `PIN_EXACT_SNAPSHOT` (immutable dated snapshot, weights digest, or registry revision commit) or `PIN_FLOATING_ALIAS` (mutable alias or unversioned default endpoint). A stable string over changing weights is the silent break worth catching first.
+3. **Request-bundle provenance.** Confirm every input layer is archived and hashed together as `request_bundle_sha256`: system prompt, task instructions, few-shot examples in exact order, retrieved context chunks with a collection snapshot ID, exposed tool schemas, and history truncation settings. A hash over the pre-retrieval template is not a bundle hash.
+4. **Decoding and seed.** Collect temperature, top_p, top_k, max output tokens, penalties, stop sequences, and seed per run. Treat seed as advisory: fixed seeds do not guarantee identical tokens across batching or kernel paths, so any bitwise-replay claim needs empirical repeat evidence.
+5. **Repeat-run variance.** Require k >= 3 archived repetitions under an aggregation rule declared before the run. Compare archived run count against reported run count, name the denominator behind every dispersion figure, and flag best-of-N selective reporting.
+6. **Grader provenance.** When a model grades, record judge identifier, judge prompt version hash, decoding settings, and whether order swaps were performed. Cross-reference the eval-judge-calibrator skill for agreement and bias math instead of re-deriving it here.
+7. **Verdict per run.** Assign exactly one: `REPLAY_READY`, `PARTIAL_REPLAY_RISK`, or `UNREPLAYABLE_UNRECORDED`.
+
+## Failure Modes and Anti-Patterns
+
+| Tag | Severity | Signature in evidence |
+| :--- | :--- | :--- |
+| `FLOATING_MODEL_ALIAS` | BLOCKER | Mutable alias or unversioned endpoint where weights matter |
+| `PROMPT_PARTIAL_LOG` | BLOCKER | User turn archived while system prompt, few-shots, or tool schemas are absent |
+| `PRE_RETRIEVAL_HASH_GAP` | BLOCKER | Bundle hash covers the static template while retrieval runs live |
+| `CHERRY_PICKED_BEST_RUN` | BLOCKER | Reported run count below archived run count; best score quoted as typical |
+| `FABRICATED_PROVENANCE` | BLOCKER | Reconstructed prompts or synthetic responses offered as originals |
+| `FALSE_DETERMINISM_ASSUMPTION` | WARN | Seed or temperature 0 cited as proof of identical replay |
+| `METRIC_DENOMINATOR_MISMATCH` | WARN | Reported delta not expressible from the stated item count |
+| `JUDGE_POSITION_BIAS_UNCHECKED` | WARN | One presentation order shown, no swap records, bias declared absent |
+| `QUANTIZATION_UNRECORDED` | INFO | Self-hosted weights described without format or digest |
+
+Anti-patterns to reject outright: accepting a template hash as proof of full input integrity; quoting a variance figure without naming its denominator; treating an archived summary statistic as raw per-run evidence; clearing a judge's neutrality from temperature alone.
+
+## Worked Example
+
+A manifest states run R1 uses model `model-x-latest` at temperature 0 with seed 7, k = 5, and a bundle hash described as "verified". Inspection shows the hashed file holds static instruction text only, while retrieval queries a shared collection mutated daily with no snapshot ID recorded. The archive stores one score (92) although the raw log holds five: 71, 73, 74, 75, 92.
+
+Findings: `FLOATING_MODEL_ALIAS` because weights cannot be pinned; `PRE_RETRIEVAL_HASH_GAP` because the hash covers the template rather than the assembled request; `CHERRY_PICKED_BEST_RUN` because 1 of 5 runs is reported, giving a mean of 77.0 on the stated denominator with sample standard deviation 8.29. Verdict: `PARTIAL_REPLAY_RISK` if per-run assembled requests were logged upstream, otherwise `UNREPLAYABLE_UNRECORDED`. Minimal fixes: pin a dated snapshot, export and cite the collection snapshot ID, hash the final assembled messages, and report all k runs.
+
+## Output Contract
+
+1. **Run table**: run ID, model identifier verbatim, pin class, decoding completeness, artifact locators.
+2. **Bundle completeness**: per input layer, archived yes or no, hash checked yes, no, or `[UNRESOLVED]`.
+3. **Variance block**: archived k, reported k, dispersion with its named denominator, or `[UNRESOLVED]`.
+4. **Flag list**: every tag with severity and evidence locator.
+5. **Verdict per run**: one of the three tags, with the blocking gap named.
+6. **Recording-schema additions**: the smallest change that lifts the next run's verdict.
+
+Every material claim carries an evidence locator; anything unsupported is tagged `[UNRESOLVED]`.
+
+## Verification Before Finishing
+
+Grade the draft against `references/model-run-provenance-rubric.md` before emitting it.
+
+- Each numeric value traces to a supplied artifact locator; none is estimated or recalled.
+- Each verdict names its blocking gap and the locator that proves it.
+- No run carries two verdicts, and no `REPLAY_READY` rests on a template hash or floating alias.
+- Missing evidence is tagged `[UNRESOLVED]`, never smoothed into a plausible figure.
+- No file, response, or run was created, reconstructed, or invented to fill a gap.
+
+## STOP and Escalation
+
+- STOP before certifying bitwise determinism; empirical repeat archives are required.
+- Never invoke paid inference, purchase credits, or re-create missing runs during an audit.
+- Never fabricate snapshot dates, digests, scores, or dispersion values.
+- Refuse to write synthetic prompts or responses into an archive that presents them as original data.
+- ESCALATE to the research lead when a headline claim rests on an unarchived floating-alias run.
+
+Format: `[ESCALATE] REASON: <blocker> | EVIDENCE: <locator> | REQUIRED_DECISION: <owner and options>`
+
+## Degraded-Mode Fallback and Re-Anchoring
+
+- Sensitive inputs: compute hashes over the redacted bundle locally and ship the redaction manifest, never the raw payload.
+- Aggregated-only evidence: mark per-run variance uncomputable and tag dispersion `[UNRESOLVED]`.
+- Self-hosted weights without digests: record format and size, and mark weight identity `[ASSUMED]`.
+- Partial context or resumed session: `read_target` the active artifacts and any saved report, then `verify_state` before changing a finding.

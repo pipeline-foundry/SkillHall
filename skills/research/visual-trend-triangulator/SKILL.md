@@ -1,59 +1,94 @@
 ---
 name: visual-trend-triangulator
-description: "Evaluates claimed visual or aesthetic trends (colors, styles, UI looks, fashion motifs) by triangulating adoption evidence across independent sources and exposing trend-forecast echo chains Use when a stakeholder claims a look is dominant right now and you need to verify whether real adoption data supports the claim across regions, channels, and time windows Do not use for comparing commercial product features or pricing tiers (route to research/competitor-landscape-auditor), planning project art direction from taste, or scraping gated social platforms."
+description: "Verifies a claimed visual or aesthetic trend (color, style, UI look, fashion or interior motif) by triangulating real adoption evidence across independent sources and exposing circular forecast echo chains. Use when a stakeholder claims a look is dominant right now and you must test that claim against dated, counted adoption data across regions, channels, and time windows before commitments are made. Do not use for comparing commercial product features or pricing tiers, writing art direction from taste, scraping gated social platforms, or designing a new palette."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "research"
   tags: "visual-trends,trend-triangulation,echo-chains,adoption-evidence,aesthetic-research"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Visual Trend Triangulator
 
-Trend reports cite each other in loops, so ten articles can trace back to one press release. Separate independent adoption signals (sell-through, shipment, storefront, search volume over time) from commentary that merely repeats a forecast. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Trend reports cite each other in loops, so ten articles can trace back to one press release. This skill separates independent adoption signal (sell-through, shipment mix, assortment share, dated search volume) from commentary that restates a forecast, then returns a maturity verdict the reader can act on. Layer 1 static contract only: effectiveness on real teams is unmeasured.
 
 ## Inputs
-- Claimed trend statement with named style/color and claimed scope (global, region, category)
-- Supplied trend articles, runway/market reports, retailer listings, or search/social exports with dates
-- Freshness window (e.g., last 6, 12, or 24 months) and target audience/market
-- Original upstream forecast or study ID if known
 
-## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `search_corpus` to locate exact dates, sample sizes, and upstream report titles cited inside trend articles.
-- - `check_ref` to compare time windows and geographic scopes before aligning metrics.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
+- Trend claim as stated, with the named style or color and its claimed scope (global, region, category).
+- Supplied articles, runway or market reports, retailer listings, platform exports, with dates where available.
+- Freshness window (6, 12, 24 months) and target market or audience.
+- Upstream forecast or study identifier, when known.
 
-## Execution protocol
-1. Normalize the trend claim into testable bounds: exact visual feature (not vague 'minimalism'), target category, geographic scope, and claimed time window.
-2. Trace every supplied article back to its earliest cited upstream report or dataset using source locators; group articles citing the same upstream report or press release into one Echo Cluster and count each cluster as 1 independent source.
-3. Classify evidence channels per independent cluster: Adoption data (retail sell-through, SKU assortment share, shipment mix), Observation data (runway count, editorial shelf share), or Commentary (opinion pieces without underlying count).
-4. Record sample size `n` and window for each quantitative figure; flag runway-to-retail leaps (e.g., 12 runway looks cited as proof of mainstream consumer adoption) as SCOPE_LEAP.
-5. Compare metrics across sources only when unit and window match: classify divergences as ALIGNED, TIME_PERIOD_MISMATCH, GEO_MISMATCH, or DEFINITION_MISMATCH (SKU share vs unit sell-through share).
-6. Assign trend maturity verdict on evidence only: VERIFIED_ADOPTION (>=2 independent adoption clusters with matching region/window and >=6 months persistence), EMERGING_SIGNAL (adoption evidence present in 1 cluster or <6 months window), or FORECAST_ECHO_ONLY (no independent adoption data beyond commentary/runway forecasts).
-7. Emit the contradiction/echo matrix and explicit confidence boundaries so creative leads know whether to bet a whole line or run a small capsule test.
+## Capability contract
 
-## STOP and escalation
-- STOP if only one Echo Cluster of sources exists after deduplication — report trend as FORECAST_ECHO_ONLY or [UNRESOLVED] rather than claiming multi-source consensus.
-- Do not fabricate sell-through percentages, search volumes, or dates; mark missing numbers [UNVERIFIED].
-- STOP before declaring a global trend from single-country data without labeling region scope explicitly.
-- ESCALATE high-stakes production bets (large inventory commitments) to business stakeholders with the evidence gaps stated, never guaranteeing trend longevity.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+- `read_target` - inspect supplied artifacts and the current draft deliverable.
+- `list_workspace` - enumerate supplied files and any existing evidence ledger.
+- `search_corpus` - locate dates, sample sizes, and upstream report titles inside the artifacts.
+- `check_ref` - compare windows and geographic scopes before aligning any metric.
+- `verify_state` - confirm each claim, tag, and figure traces to a supplied locator.
+- `emit_report` - deliver the structure defined in the Output Contract.
 
-## Output contract
-- Normalized trend claim with feature, category, region, and time bounds
-- Echo-cluster source table (cluster ID, upstream origin, channel type, sample/window, URL/locator)
-- Adoption verdict tag (VERIFIED_ADOPTION / EMERGING_SIGNAL / FORECAST_ECHO_ONLY) with justification
-- Discrepancy and scope-leap notes plus recommended low-risk test option
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+## Protocol
 
-## Degraded-mode fallback
-- If dates or sample sizes are missing on secondary articles, classify their claims as [UNRESOLVED] for freshness and avoid merging them into time series.
-- When only images without sell-through or count data exist, label evidence type Visual observation (qualitative) and cap maturity verdict at EMERGING_SIGNAL.
-- If geographic market is unspecified by user, report per-region evidence separately and mark global generalization [UNRESOLVED].
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+1. Normalize the claim into testable bounds: exact visual feature (not "minimalism"), category, region, window. Write the normalized line first and reuse its wording everywhere.
+2. Trace every article to its earliest cited ancestor. Group articles descending from one forecast, press release, or dataset into one Echo Cluster. Count one cluster as one independent source.
+3. Assign a channel class per cluster: Adoption (sell-through, unit share, assortment, shipment mix), Observation (runway count, editorial shelf share, storefront audit), Commentary (opinion without underlying count).
+4. Record n, window, and unit for every figure. Flag runway-to-retail leaps as SCOPE_LEAP. Missing numbers become [UNVERIFIED] and are excluded from the verdict, not estimated.
+5. Compare metrics only on matching unit and window. Label each comparison ALIGNED, TIME_PERIOD_MISMATCH, GEO_MISMATCH, or DEFINITION_MISMATCH.
+6. Assign maturity from the evidence floor: VERIFIED_ADOPTION requires two independent Adoption clusters with matching region and window and at least six months of persistence. One Adoption cluster or under six months is EMERGING_SIGNAL. No Adoption cluster is FORECAST_ECHO_ONLY.
+7. Name the contradictions rather than smoothing them, and size the recommended next step to the verdict.
+8. Grade the finished report against `references/visual-evidence-rubric.md` and resolve every BLOCKER before emitting.
+
+## Failure Modes / Anti-Patterns
+
+- Link counting instead of lineage counting: many citations, one ancestor, falsely read as consensus.
+- Recency theater: a fresh article quoted as fresh evidence while its data year is stale.
+- Channel confusion: runway appearances or forecast language presented as consumer adoption.
+- Unit drift: SKU assortment share compared with unit sell-through share as if one series.
+- Scope widening mid-report: opening on one country and concluding on "global".
+- Verdict inflation with prose hedging instead of a downgraded tag.
+- Invented figures: percentages, indices, or dates with no artifact behind them.
+- Taste substitution: arguing the look is good rather than that it is adopted.
+
+## Worked Example
+
+Claim: "Butter yellow is the dominant 2026 US home-textile color." Sources: A1 blog (Jan 2026) cites forecast R1 and says buyers everywhere choose it; A2 magazine (Feb 2026) repeats "dominates 2026 homes" citing R1; A3 newsletter (Mar 2026) cites A1; R1 is a forecaster press release (Nov 2024) predicting the color, panel of 14, no sell-through. R2 is a US retail sell-through report (Q1 2026, n=420,000 units) showing 3.1 percent of units versus 1.9 percent a year earlier.
+
+Result: A1, A2, A3 collapse into one cluster tracing to R1, which is Commentary/Prediction, so zero independent Adoption clusters exist among the articles. That single cluster of forecast-derived reporting is FORECAST_ECHO_ONLY. R2 is the only Adoption cluster: one cluster, directional growth of +1.2 percentage points, which contradicts "dominant" while supporting "rising". Final tag: FORECAST_ECHO_ONLY for the dominance claim, with R2 reported separately as a single-cluster EMERGING_SIGNAL on butter yellow share. Recommendation: capsule test in one bedding line, not a full assortment commitment.
+
+## Output Contract
+
+1. Normalized claim line: feature, category, region, window.
+2. Echo-cluster table: cluster ID, upstream origin, channel class, n and window, locator.
+3. Maturity verdict tag with the two-line justification that produced it.
+4. Discrepancy list (ALIGNED, TIME_PERIOD_MISMATCH, GEO_MISMATCH, DEFINITION_MISMATCH) and SCOPE_LEAP flags.
+5. Every material claim carries a status tag, with [UNVERIFIED] or [UNRESOLVED] where evidence is absent.
+6. Recommended next step sized to the verdict, plus the explicit confidence boundary.
+
+## Verification Before Finishing
+
+- Re-read `references/visual-evidence-rubric.md` and confirm zero BLOCKER conditions remain; print any surviving WARN caveats next to the verdict.
+- Confirm each cluster count matches the deduplicated ancestor list, and that no article was counted twice.
+- Confirm every number in the report appears in a supplied artifact with matching n, window, and unit.
+- Confirm the verdict tag is not stronger than the evidence floor in Protocol step 6.
+- Confirm region and window appear in the verdict line itself, not only in a footnote.
+
+## STOP / Escalation
+
+- STOP when deduplication leaves one Echo Cluster: report FORECAST_ECHO_ONLY or [UNRESOLVED], never multi-source consensus.
+- STOP before any global claim built on single-country data; print the region boundary instead.
+- STOP rather than filling a missing figure with an estimate.
+- ESCALATE large inventory or capital commitments to the decision owner with the evidence gaps named, and state that longevity is not guaranteed.
+- Format: `[ESCALATE] REASON: <blocker> | EVIDENCE: <locator> | REQUIRED_DECISION: <owner and options>`.
+
+## Degraded-Mode Fallback
+
+- Missing dates or n on secondary articles: tag [UNRESOLVED] for freshness and keep them out of any comparison.
+- Images only, no counts: class as qualitative visual observation and cap the verdict at EMERGING_SIGNAL.
+- Unspecified market: report each region separately and mark the global generalization [UNRESOLVED].
+- Very small context or short output budget: emit the claim line, the cluster table, the verdict tag, and the next step only; omit prose commentary before omitting the cluster table.
+- After compaction or session resume: `read_target` the active inputs and the saved draft, then `verify_state` before changing any finding.

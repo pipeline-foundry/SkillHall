@@ -1,56 +1,123 @@
 ---
 name: illustration-brief-director
-description: "Translate an editorial topic, story, abstract idea or campaign into an original illustration concept and production brief. Use when imagery must communicate a specific meaning, avoid literal or generic stock imagery, or produce coherent alternatives for an illustrator or image-generation workflow. Do not use for responsive crop geometry alone, logo design, editing an actual image using unsupported tools or whole-project brand direction."
+description: "Translate an editorial topic, story, abstract idea or campaign into an original illustration concept and production brief. Use when imagery must carry a specific meaning, must avoid literal or generic stock imagery, or must give an illustrator or image-generation workflow coherent alternatives. Do not use for responsive crop geometry alone, logo design, editing an existing image with unsupported tools, or whole-project brand direction."
 license: MIT
+compatibility: "agentskills.io/v1"
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "arts"
   tags: "illustration,editorial-art,concept-art,visual-metaphor,image-brief"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
+  rubric: "references/illustration-brief-rubric.md"
 ---
 
 # Illustration brief director
 
-Verification: Layer 1 static contract checks. Creative effectiveness is [UNVALIDATED-DRAFT] pending comparative execution and blind review. The stored oracle is one illustrative solution; other creative choices may meet the prompt's review criteria.
+Static contract checks only. Creative effectiveness is unverified: no comparative
+blind review has been run for this version, and the stored example in
+`fixtures/eval-suite.json` is one valid answer, not the only acceptable one.
 
 ## Inputs
 
-- Source passage or message, audience, intended emotional response, medium, format, placement and permitted assets.
+Source passage or message, audience, intended emotional response, medium, format,
+placement, and permitted assets. Missing items are inferred and marked as assumptions.
 
-## Capability contract
+## Protocol
 
-- `read_target` to examine supplied briefs, source material and existing work.
-- `emit_report` to deliver the creative decisions and concrete production or revision choices.
-- `verify_state` to distinguish observed artifacts from proposed work and record missing review evidence.
+1. **Separate fact from invention.** Write the core claim in one line, the emotional
+   tension in one line, and the implication that must not be drawn in one line. Mark
+   which elements are real people or events and which are invented or metaphorical.
+2. **Produce three concepts that differ in stance.** Offer direct and metaphorical
+   routes plus a third approach that is not a surface variant. For each, state what the
+   viewer sees, the action, what it makes salient, and what it risks implying. Reject
+   any set where two concepts are the same picture with swapped objects.
+3. **Select and specify.** Name the chosen concept and its reason. Specify focal subject,
+   meaningful gesture, setting, composition and focal hierarchy, value groups, palette
+   roles, mark-making, and the clichés excluded by name. Reserve negative space only
+   when text is actually overlaid, and say which side.
+4. **Bind it to production.** State format, aspect ratio, copy zone, safe features,
+   series identifiers where relevant, and accessibility or description needs. If any of
+   these is absent, mark it as a working assumption and require confirmation before
+   anyone claims final-size legibility.
+5. **Deliver and critique.** Return the production brief plus two purposeful variations
+   that each name what they change. Record asset provenance and rights as known or
+   pending. When a rendition exists, judge it at intended size against the rubric and
+   give specific revisions rather than asking for higher quality.
 
-## Execution protocol
+## Failure Modes and Anti-Patterns
 
-1. Identify the core claim, emotional tension and what must not be implied. Separate actual people/events from invented or metaphorical scenes.
-2. Develop three genuinely different concept sketches grounded in the brief. Include direct or metaphorical routes where useful; substitute another substantive stance if one is forced. Specify what a viewer sees, the action, what each makes salient and what it risks implying.
-3. Choose a concept and describe focal subject, meaningful gesture, setting, composition, value groups, palette roles, mark-making and excluded clichés in concrete medium-specific terms. Set negative space for text only when text is actually overlaid.
-4. Specify reusable identifiers for a series, where needed, along with framing, safe features, format and accessibility/description. When format, dimensions, placement or copy zone is absent, mark working assumptions and confirm them before claiming final-size legibility. Label illustrative art when it could be mistaken for factual evidence.
-5. Provide a production-ready brief or prompt and two purposeful variations; name asset provenance and permission unknowns. Review generated or drawn options against semantic clarity and craft, and give specific revisions instead of simply asking for higher quality.
+- **Three concepts, one idea** — direct, metaphorical, and a recoloured direct. Defeats the
+  point of offering alternatives.
+- **Adjective brief** — "bold, modern, cinematic" with no subject, action, or composition.
+  Uncommissionable.
+- **Implied allegation** — a metaphor that reads as an accusation the source never makes.
+- **Documentary drift** — invented scenes rendered to look like archival evidence.
+- **Stock reflex** — lightbulbs, targets, handshakes, mazes, marionette strings.
+- **Copied signature** — imitation of a named artist or protected character without rights.
+- **Phantom review** — claiming a rendition was seen or reviewed when no file was opened.
+- **Reserved space without text** — negative space claimed safe for copy that does not exist.
 
-## STOP and escalation
+## Worked Example
 
-STOP if the proposed picture misrepresents a claim, portrays an invented incident as documentary evidence or imitates a specific protected work without permission. Change to original imagery or a clearly labeled metaphor.
+Topic: an essay on fair competition undermined by concealed advantages. No real company
+may be named.
 
-## Output contract
+- *Direct*: two runners on a visibly uneven track.
+- *Metaphor*: a balance beam held level by a hidden counterweight.
+- *Third stance*: a board game whose board is secretly tilted.
 
-Return meaning and constraints; three concept sketches; selected rationale; confirmed or assumed format and copy placement; production brief with subject, action, composition, medium, palette and exclusions; purposeful variations; asset/rights and rendering status; critique.
+Select the counterweight: it shows the advantage as a hidden force rather than a visible
+cheat. Portrait format, beam centred in the upper third, hidden weight revealed through
+a cutaway, linocut marks, graphite and ochre on cream. Exclude branded uniforms, hacker
+hoodies, and real company marks. Copy set separately; no space reserved inside the image.
+Variations: tighter cutaway, or wider scene with a quiet spectator. Label as conceptual
+illustration; provenance is an original proposal, rendering pending.
 
-## Degraded mode
+## Output Contract
 
-Without access to the relevant visual, audio or textual artifact, work from supplied evidence and label the result PROPOSED. Never claim to have seen, heard or tested a rendition. For a small context window, complete one deliverable at a time and retain the brief and decisions in the output.
+Return, in this order: claim, tension, and forbidden implication; three concepts with
+stance and risk; selected concept with rationale; format and copy-zone status marked
+confirmed or assumed; production brief with subject, action, composition, palette roles,
+marks and exclusions; two purposeful variations; provenance and rights status; critique
+with one specific revision. Label every unrendered or unseen item as PROPOSED.
 
-## Creative review
+## Verification Before Finishing
 
-Judge conceptual relevance, meaningful visual metaphor, coherent composition, medium-specific craft and clarity at intended size; visual evidence matters more than prompt adjectives. Evaluate the actual artifact at its intended size or duration when available. Record what worked, a specific weakness and the next revision. For empirical promotion, use anonymized, position-swapped pairwise comparison with a human or qualified judge, alongside hard constraint checks.
+Check the finished brief against `references/illustration-brief-rubric.md`:
 
-## Craft reference
+- No BLOCKER findings across the five sections, or each one is stated openly with the
+  consequence.
+- Three concepts differ in stance, not surface.
+- Fact, metaphor, and label decision are all explicit.
+- Format and copy zone are either confirmed or flagged as assumptions.
+- Rendering and rights status are recorded as observed or pending, never complete-by-default.
 
-[Getty, vocabulary for describing an artwork](https://www.getty.edu/education/k-12-learning/describe-listen-draw/vocabulary-for-describing-an-artwork/) — formal elements and their organization.
+## STOP / Escalation
+
+STOP and escalate when any of these hold:
+
+- The picture would misrepresent a claim or assert an unverified allegation.
+- An invented incident would be presented as documentary evidence.
+- The request imitates a specific protected work, character, or living artist's signature.
+- A real person's likeness is required without documented permission.
+- The brief cannot be produced without facts the source does not contain.
+
+Escalate to the requester with the specific issue, two compliant alternatives, and the
+one decision needed.
+
+## Degraded Mode
+
+Without access to the source artifact, the visual reference, or the published page, work
+from supplied evidence only and label the result PROPOSED. Never claim to have seen,
+heard, or tested a rendition. In a small context window, complete one deliverable at a
+time and carry the claim, selected concept, and assumptions forward in each output.
+
+## Craft Reference
+
+Getty, vocabulary for describing an artwork — formal elements and their organisation.
 
 ## Fixtures
 

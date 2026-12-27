@@ -1,60 +1,141 @@
 ---
 name: compendium-disclosure-planner
-description: "Restructures oversized multi-topic research compendia into a compact decision brief plus one-level appendix files with explicit load triggers and source-preserving locators Use when a research effort has produced hundreds of pages or tens of thousands of tokens of notes and synthesis that cannot be loaded together without context dilution Do not use for conducting new research on a fresh topic (route to research/deep-research-protocol), linting heading typography on a normal-length essay, or writing code modules."
+description: "Restructures oversized multi-topic research compendia into a compact decision brief plus one-level appendix files with explicit load triggers and source-preserving locators. Use when a research effort has produced hundreds of pages or tens of thousands of tokens of notes and synthesis that cannot be loaded together without context dilution. Do not use for conducting new research on a fresh topic (route to a deep-research protocol skill), linting heading typography on a normal-length essay, or writing code modules."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "research"
   tags: "progressive-disclosure,compendium-structure,context-efficiency,evidence-ledger,research-navigation"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
-# Compendium Disclosure Planner
+# compendium-disclosure-planner
 
-Borrow Gate 3 progressive disclosure for research: a lean core brief that answers the decision, plus self-contained evidence slices loaded only when a specific sub-question demands them. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Turn an oversized research compendium into a **lean decision brief** plus **one-level evidence appendices** loaded only when a specific sub-question demands them. Every number, quote, and conflict survives the split.
+
+**Honest status:** `LAYER1_ONLY`, `depth_tier: playbook`, `empirical_tier: UNVERIFIED`. Static lint plus the domain rubric in `references/compendium-disclosure-rubric.md` define the contract. No empirical 2x2 evaluation exists for this revision, so context-efficiency and reader-comprehension lift are unmeasured.
+
+**Use when**
+- A research output spans hundreds of pages or tens of thousands of tokens and cannot be loaded whole.
+- Multiple consumers (executive, engineer, analyst) need different slices of one evidence base.
+- Notes were collected over months and now need decision-question structure.
+- A citation set must survive compaction without ID drift or silent conflict resolution.
+
+**Do not use for**
+- Conducting new research on a fresh topic, or gathering fresh sources.
+- Copy-editing, heading typography, or formatting a normal-length essay.
+- Cross-chapter consistency auditing of a manuscript (route to a consistency auditor).
+- Writing or refactoring code modules.
 
 ## Inputs
-- Oversized research compendium text or folder of notes with section headings and citation lists
-- Target decision questions and audience roles (executive, engineer, analyst) that will consume compendium
-- Token/word budget for the Core Brief and per-appendix maximum size
-- Output directory path (or inline plan only if no path supplied)
 
-## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `write_artifact` to write the Core Brief, Appendix Markdown files, and `MANIFEST.md` index when output path supplied.
-- - `check_ref` to verify every source citation ID in the Core Brief resolves to full bibliographic entry in Source Register appendix and every cross-reference link target file exists.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
+- The compendium text or a folder of notes with headings and citations.
+- The decision questions the compendium must answer, and the consuming roles.
+- Budgets: Core Brief token cap and per-appendix cap (defaults below).
+- An output directory. Without one, deliver an inline file-by-file plan.
 
-## Execution protocol
-1. Map topic clusters & decision relevance first: inventory all sections/notes and cluster by the 3–7 orthogonal sub-questions or decision dimensions they answer (never organize purely by chronological collection order — group by question so reader finds all evidence on question Q2 in one slice!).
-2. Design Two-Tier Information Architecture: **Core Brief** (hard budget — aim <= 2,000 tokens / ~1,400 words default unless user overrides) containing ONLY executive answer summary per question, key quantitative findings with `[S#]` citation IDs, open disagreements `[CONTESTED]`, and an Appendix Router table mapping each sub-question to exact appendix filename; **Appendices** kept **one level deep** (all appendix `.md` files sit directly inside one declared appendices folder — NO nested subdirectories deeper than one level, per progressive-disclosure depth rule!) with one file per sub-question (`q1-standards.md`, `q2-benchmarks.md`, etc. — descriptive kebab-case filenames not vague `notes.md`!).
-3. Assign Load Triggers to each appendix in router table with concrete conditions ('Load `appendices/q3-latency.md` ONLY when comparing latency budgets or interpreting percentile table' — prevents loading all appendices by default!). Prepend a **Table of Contents** to every appendix file that will exceed 100 lines (mandatory TOC for appendix files over 100 lines!).
-4. Preserve Evidence & Source Integrity on split: create ONE canonical Source Register appendix (`appendices/source-register.md`) holding full bibliographic entries (`[S1]` Title, URL/DOI, Tier 1/2, version/date) so citation IDs are never duplicated inconsistently across files — every `[S#]` cited anywhere in Core Brief or cluster appendices resolves uniquely in Source Register (via `check_ref`).
-5. Separate Raw Evidence from Synthesis Inference inside each appendix: keep quoted numbers/specs in clearly marked Finding blocks with source locators, keep cross-source interpretation in `Synthesis Note` labeled `SYNTHESIS-INFERENCE`, and preserve `[UNVERIFIED]` / `[CONTESTED]` tags from raw compendium — **never silently resolve a contradiction while compacting** (if raw compendium said X and Y conflict, both survive in relevant appendix and Core Brief carries `CONTESTED` flag!).
-6. Write Manifest & Budget Ledger (`MANIFEST.md`): list every output file, line count, estimated tokens (`chars/4`), load trigger, and which original compendium sections were folded into it — ensure **every original section is accounted for** either in Core Brief or a named appendix or explicitly listed in `Omitted Non-Decision Material` with reason (pure duplicate boilerplate only — never silently drop unique evidence without logging omission!).
-7. Run `verify_state` structural checks: Core Brief within token budget, each appendix file within per-file budget, all filenames one-level deep, TOCs present on >100-line files, zero broken `[S#]` citations and zero broken relative links to appendix files.
+## Protocol
 
-## STOP and escalation
-- STOP before dropping unique numeric findings or conflicting evidence during compaction — move them to an appendix rather than deleting; log any pure-duplicate omission explicitly.
-- Never create nested subdirectories deeper than 1 level under appendices folder or use vague filenames like `notes.md` / `misc.md` / `temp.md`.
-- Do not write merged files overwriting original compendium source file — write to new declared output directory or inline proposal so original stays intact.
-- ESCALATE to user if stated Core Brief budget is smaller than number of must-answer questions (e.g., 12 decision questions inside 200-token budget — impossible without dropping answers).
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+### 1. Cluster by decision question, not chronology
 
-## Output contract
-- `MANIFEST.md` router (files, token estimates, load triggers, original-section mapping, Omitted Non-Decision Material log)
-- `core-brief.md` (within stated Core token budget: answers per decision question with `[S#]` citations, `[CONTESTED]` flags, and Appendix Load Trigger table)
-- One-level Appendix files (`appendices/<topic>.md` — no nested subfolders; TOC at top if >100 lines; each with source locators and `SYNTHESIS-INFERENCE` labels)
-- `appendices/source-register.md` canonical `[S#]` citation registry verified via `check_ref`
-- Structural Verification Report (Core tokens vs budget, max appendix tokens vs budget, depth check, broken refs = 0)
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+Inventory every section and note, then cluster into 3-7 orthogonal sub-questions or decision dimensions. Grouping by collection order scatters one question's evidence across the deliverable; grouping by question keeps it in one slice.
 
-## Degraded-mode fallback
-- If no output path supplied by user, emit complete file-by-file content blocks in response separated by `FILE: <relative-path>` headers instead of writing files to disk.
-- When compendium exceeds single-context window, index section headings and citation IDs into a running disk ledger first and process one question cluster per pass (re-anchor on `MANIFEST.md` between passes).
-- If appendices would exceed 100 lines frequently, split along natural sub-question boundaries (still one level deep!) rather than shrinking font or removing TOC.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+### 2. Build the two-tier architecture
+
+**Core Brief** (default cap <= 2,000 tokens / ~1,400 words, unless the user overrides): one answer per decision question, key quantitative findings with `[S#]` IDs, `[CONTESTED]` flags, and an **Appendix Router** table.
+
+**Appendices**, one level deep only: all appendix files sit directly inside one declared appendices folder. One file per sub-question with a descriptive kebab-case name (`q1-standards.md`, `api-auth-ttl.md`), never `notes.md`.
+
+### 3. Attach load triggers
+
+Each router row states a concrete condition: "Load `appendices/q3-latency.md` ONLY when comparing latency budgets or interpreting the percentile table." A router without conditions is a full index and progressive disclosure collapses. Add a table of contents to any appendix over 100 lines.
+
+### 4. Keep one canonical source register
+
+One register file holds every full entry: ID, title, URL or DOI, tier, version or date. Every `[S#]` used anywhere resolves uniquely there. Never keep per-appendix bibliographies: IDs drift and the same ID ends up pointing at different papers.
+
+### 5. Separate evidence from inference, and never launder a conflict
+
+Inside each appendix, keep quoted numbers in marked finding blocks with locators, and keep interpretation in a `Synthesis Note` labeled `SYNTHESIS-INFERENCE`. Preserve `[UNVERIFIED]` and `[CONTESTED]` tags from the source. If the raw compendium says 3600s and 1800s, both survive and the brief carries the conflict. Do not average, do not pick the newer one unless the register records a dated authoritative revision.
+
+### 6. Write the manifest and budget ledger
+
+The manifest lists every output file, its line count, its estimated tokens (`chars/4`), its load trigger, and which original sections folded into it. Account for every original section: either mapped into the brief, mapped into a named appendix, or listed under omitted non-decision material with a reason. Only pure duplicate boilerplate is omittable.
+
+### 7. Verify structure before reporting
+
+Check the brief against its cap, each appendix against its cap, folder depth, TOC presence on long files, orphan `[S#]` IDs, duplicate register IDs, broken relative links, and that every contested value still carries its flag. Use the rubric as the grader.
+
+## Failure Modes and Anti-Patterns
+
+| Failure | Symptom | Fix |
+| :--- | :--- | :--- |
+| Silent conflict resolution | Brief reports one of two conflicting values | Keep both, flag `[CONTESTED]`, or record a dated supersession |
+| Chronology clustering | Question Q2's evidence scattered over four slices | Recluster by decision question |
+| Vacuous triggers | "Load when relevant" | Name the sub-question and the comparison it serves |
+| Register sprawl | Bibliography per appendix | One canonical register |
+| Orphan citation | `[S7]` in brief, nothing in register | Resolve before reporting |
+| Depth creep | `appendices/q2/raw/x.md` | Flatten to one level |
+| Budget theatre | Estimate from a different revision than shipped | Measure the file you send |
+| Source mutation | Original compendium overwritten | Write to a new declared output set |
+
+Full severity grading (BLOCKER / WARN / INFO), checklist, and edge cases live in `references/compendium-disclosure-rubric.md`.
+
+## Worked Example
+
+Compendium of five topics, ~35,000 tokens, sources `[S1]`-`[S22]`; user caps the brief at 800 tokens and sets a hard limit of two topic appendices.
+
+- **Tree:** `MANIFEST.md`, `core-brief.md`, `source-register.md` at root; `appendices/api-limits-auth.md`, `appendices/reliability-and-pricing.md`. Putting the register at root keeps `appendices/` at exactly two topic files, which satisfies the cap under either reading; state the choice.
+- **Rate limits (A):** Tier 1 100 req/min, Enterprise 1,000 req/min; S1 and S2 agree. In brief as aligned.
+- **Auth TTL (B):** S3 says 3600s, S4 says 1800s, unresolved upstream. Brief carries both with `[CONTESTED]`; no averaging, no silent pick.
+- **Retry jitter (C) and seat minimums (E):** folded into the reliability/pricing appendix with locators.
+- **Transcripts (D):** 40 pages of scheduling chatter, no findings, logged as omitted non-decision material with the reason.
+- **Result:** brief ~520 estimated tokens inside the 800 cap, two appendices, one register, zero orphan IDs.
+
+## Output Contract
+
+- `MANIFEST.md` — files, token estimates, load triggers, original-section mapping, omission log.
+- `core-brief.md` — one answer per decision question, `[S#]` citations, `[CONTESTED]` flags, Appendix Router table.
+- `appendices/<topic>.md` — one level deep, TOC above 100 lines, finding blocks with locators, labeled synthesis notes.
+- Source register file — canonical `[S#]` entries, no duplicates.
+- Structural verification report — brief vs cap, appendix max vs cap, depth, orphan and duplicate IDs, broken links.
+- Status tags on every material claim (`ALIGNED`, `[CONTESTED]`, `[UNVERIFIED]`, `[UNRESOLVED]`).
+
+## Verification Before Finishing
+
+Cite `references/compendium-disclosure-rubric.md` and walk it explicitly:
+
+1. No BLOCKER condition remains open.
+2. Every `[S#]` resolves uniquely; duplicates and orphans are zero.
+3. Every upstream conflict is still contested downstream.
+4. Depth is one level; names are descriptive.
+5. Every appendix has a non-vacuous trigger.
+6. Every omitted section is logged with a reason.
+7. Budgets are measured on the shipped files.
+8. Original compendium is untouched.
+
+Record each check as pass or fail with the locator you inspected. A check you did not run is `[UNVERIFIED]`, not a pass.
+
+## STOP and Escalation
+
+STOP and escalate instead of guessing when:
+
+- The brief budget is smaller than the number of must-answer questions.
+- Two authoritative sources conflict and no dated supersession is recorded, and the user wants a single answer.
+- A decision question has no supporting evidence anywhere in the compendium.
+- The appendices folder already contains files that would be overwritten.
+- The requested structure would require nesting deeper than one level.
+- Unique numeric evidence can only survive by exceeding a stated cap.
+
+Emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <locator> | REQUIRED_DECISION: <owner and choice>`. Never drop unique findings to hit a budget; move them and report the overrun.
+
+## Degraded-Mode Fallback
+
+- **No output path:** emit complete file-by-file blocks separated by `FILE: <relative-path>` headers.
+- **Compendium larger than the context window:** index headings and citation IDs into a running ledger first, process one cluster per pass, and re-anchor on the manifest between passes.
+- **Long appendices unavoidable:** split along sub-question boundaries, still one level deep; never drop the TOC.
+- **After compaction or session resume:** re-read the inputs and the shipped deliverable, restate the manifest state, and confirm tags before changing findings.
+- **No stable source IDs upstream:** assign `[S#]` in collection order, record the mapping in the register, and flag that IDs are locally assigned.

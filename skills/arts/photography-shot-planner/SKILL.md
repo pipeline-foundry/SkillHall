@@ -1,61 +1,108 @@
 ---
 name: photography-shot-planner
-description: "Plans original photography shoots, including shot lists, intent, composition, location and light notes, subject consent, equipment constraints and contact-sheet review. Use when a brief needs a practical, prioritized photo plan without claiming the shoot happened. Do not use for scene lighting design, palette creation, fictional world visual development, gear purchasing or retouching."
+description: "Plans original photography shoots: prioritized shot lists, intent, composition, light and location notes, subject consent, equipment constraints and contact-sheet review. Use when a brief needs a practical, consent-aware photo plan that is honest about what has not been shot or seen. Do not use for scene lighting design, palette creation, fictional world visual development, gear purchasing or retouching."
 license: MIT
+compatibility: "Static editorial planning contract; no capture, editing or file-review capability required."
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "arts"
-  tags: "photography,shot-list,production-planning,consent,contact-sheet"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Photography Shot Planner
 
-Turn a photography brief into a feasible, consent-aware shot plan and review method. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Turn a photography brief into a feasible, consent-aware shot plan plus a review method for files you have not seen.
 
-## Inputs
+**Status:** LAYER1_ONLY playbook. This is a static planning contract; its effectiveness on real briefs is unmeasured. Never claim a shoot happened, that selects were made, or that files were reviewed.
 
-- Creative brief or subject list, plus deliverables and audience
-- Time window, crew/equipment limits, location/access status and weather assumptions
-- Consent requirements and any known restrictions for people or property
-- Existing files or thumbnails only if supplied; otherwise state none are available
+## Use when / Do not use for
 
-## Abstract Capability Contract
+**Use when**
+- A brief, subject list or mood note must become an ordered, prioritized shot list.
+- A shoot needs consent, access, equipment and schedule constraints turned into an explicit plan.
+- A client needs a contact-sheet review method or select criteria before any files exist.
+- An existing plan must be stress-tested for feasibility, consent gaps or invented evidence.
 
-- `read_target` to inspect the supplied brief, source artifacts and binding constraints.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to preserve provenance, distinguish observations from assumptions, and confirm the requested output against its constraints.
-- `emit_report` to deliver the decisions, findings or proposed work with evidence and next action.
+**Do not use for**
+- Lighting design, set builds or lighting diagrams for a scene.
+- Color palettes, illustration systems or fictional world visual development.
+- Camera, lens or lighting purchase advice.
+- Retouching, grading or editing of supplied images.
+- Drafting or paraphrasing model releases or property permissions; route those to counsel.
 
-## Execution protocol
+## Protocol
 
-1. Extract must-have subjects, deliverables, time window, location status and consent needs; mark unknowns as assumptions.
-2. Draft a prioritized shot list with intent, composition, light/location notes, lens/equipment constraints and feasibility status.
-3. Add consent and access checks for identifiable people and private property, including how consent will be recorded; do not invent releases or permissions.
-4. Define a contact-sheet review method with select criteria and feedback capture; label it hypothetical unless actual files exist.
-5. Check travel, setup, battery/card, weather and fallback location against the schedule; trim or flag shots that cannot fit.
-6. Output the plan with unverified details provisional and an explicit note that no shoot or file review has occurred.
+1. **Lock the brief.** Extract must-have subjects, deliverables, usages, audience, time window, location status, crew and equipment. Record every unknown as an assumption plus the question that resolves it.
+2. **Rank by deliverable.** Order shots by what the brief cannot ship without, not by what is easy. Give each shot an intent (what it must prove), composition, light and location note, equipment constraint, and a status: confirmed, conditional (name the condition) or dropped (name the reason).
+3. **Do consent arithmetic.** For every identifiable person state who consents, for which uses, how it is recorded, and what happens on refusal. Children, medical, religious and protest settings escalate to guardian or authority routes. Never imply a release you have not seen.
+4. **Check the schedule.** Show travel, setup, per-shot time and buffer against the window. If the count does not fit, trim and state the trade-off instead of promising every shot.
+5. **Name fallbacks.** For each risky dependency (weather, access, subject availability) state the fallback and its light or access property, not just its name.
+6. **Define review, not selects.** Supply a contact-sheet template with columns, select thresholds and a client feedback loop. Label any commentary on files as hypothetical.
 
-## STOP and escalation
+## Failure Modes / Anti-Patterns
 
-- Stop and return a provisional plan if location access or consent is unresolved, marking those shots conditional.
-- Stop if asked to claim a shoot occurred or to review files not supplied; provide the plan and request artifacts.
-- Stop and defer to qualified legal review for release wording or property permissions.
+- **Invented evidence** — naming frames, selects or completion without supplied files. BLOCKER.
+- **Consent laundering** — "get consent on the day" with no method, recorder or refusal path. BLOCKER.
+- **Permit fiction** — unconfirmed access treated as granted. BLOCKER.
+- **Magic schedule** — shot count times setup time exceeds the window with no trim. BLOCKER.
+- **Deliverable drift** — no shot actually serves a required usage. BLOCKER.
+- **Shot-list stuffing** — long unranked lists that hide the missing priority call.
+- **Vibe substitution** — mood prose where composition and light calls are required.
+- **Retroactive certainty** — past tense for work that has not happened.
+- **Gear shopping** — recommending purchases instead of working within the given kit.
+- **Legal drafting** — writing release wording instead of routing it out.
 
-## Output contract
+Grade every finding BLOCKER / WARN / INFO against `references/shot-plan-rubric.md`.
 
-- Prioritized shot list table with intent, composition, location/light, equipment and status.
-- Consent and access checklist with unresolved items flagged.
-- Contact-sheet review template with select criteria and feedback loop.
-- Assumptions and verification notes stating no shoot or file review has occurred.
+## Worked Example
+
+Brief: 90-minute weekend market portrait of a local maker. One body, 35mm, one reflector, permit unconfirmed, two staff subjects, changing cloud cover.
+
+| # | Shot | Intent | Composition | Light / location | Equipment | Status |
+|---|---|---|---|---|---|---|
+| 1 | Maker at stall, medium | Identify person and business | Waist-up, signage legible behind | Open shade at awning | 35mm, reflector camera-left | Conditional: permit |
+| 2 | Hands with product, detail | Prove craft and material | Tight, top-down on hands | Window bounce, tablet diffuser | 35mm, no reflector | Confirmed |
+| 3 | Wide stall context | Show scale and walkway | Higher angle, include neighbours | Cloud-diffused, wait for cloud | 35mm | Conditional: permit |
+| 4 | Customer interaction | Realism and traffic | Over-shoulder, consent only | Same shade | 35mm | Conditional: consent |
+| 5 | Covered-stall fallback | Insurance against rain | Tighter versions of 1 and 3 | Under cover, raise ISO, accept grain | 35mm | Conditional: weather |
+
+Consent: both staff sign an on-camera note at arrival naming intended uses (web, print, social). Refusal drops shots 1 and 4 to silhouettes and wides. Review sheet columns: frame ID, shot, sharpness, expression, exposure, OK/retake, note; the select threshold is sharp at 100 percent with unobstructed signage. No shoot has occurred and no files were reviewed.
+
+## Output Contract
+
+1. Prioritized shot table with intent, composition, light and location, equipment, status, and the condition on every conditional row.
+2. Consent and access checklist: who, which uses, how recorded, refusal handling, unresolved items flagged.
+3. Schedule arithmetic: travel, setup, shot time and buffer against the window, plus named trims.
+4. Fallback per risky dependency, each with its light or access property.
+5. Contact-sheet review template with columns, select thresholds and the feedback loop.
+6. Assumption list, plus an explicit statement that no shoot occurred and no files were reviewed.
+
+## Verification Before Finishing
+
+- Re-read the brief and confirm every deliverable maps to at least one shot.
+- Grade the plan against `references/shot-plan-rubric.md`; zero BLOCKER findings may remain.
+- Confirm no sentence implies a shoot, a select or a file review that did not happen.
+- Confirm every conditional row names its condition and every dropped row names its reason.
+- Confirm schedule arithmetic is shown rather than asserted.
+- Confirm consent covers every identifiable person and includes a recorded refusal path.
+
+## STOP / Escalate
+
+- **STOP** and return a provisional plan when access or consent is unresolved, marking those shots conditional.
+- **STOP** if asked to claim a shoot occurred or to review files not supplied: give the plan and request the artifacts.
+- **ESCALATE** release wording, property permissions and minor-subject or public-crowd questions to qualified review; do not draft them.
+- **ESCALATE** when the brief needs a deliverable the kit physically cannot produce: state the gap rather than planning around it silently.
 
 ## Degraded-mode fallback
 
-- If access details are missing, provide confirmed and conditional shot variants with decision points.
-- If a contact sheet is unavailable, provide a review template and selection criteria instead of selects.
-- If an artifact, test or measurement is unavailable, state that evidence is pending; do not claim a live or empirical result.
-- After lost session context, re-read the supplied source and current decisions before continuing when a workflow is stateful.
+- Missing access details: give confirmed and conditional variants with explicit decision points.
+- No contact sheet available: deliver the review template and select criteria instead of selects.
+- No artifact, test or measurement available: state that evidence is pending; never claim a live or empirical result.
+- Small context or quantized model: emit one plain line per finding as `SEVERITY | shot or section | finding | fix` instead of tables.
+- After lost session context: re-read the supplied brief and the current plan before continuing.
 
 ## Fixtures
 

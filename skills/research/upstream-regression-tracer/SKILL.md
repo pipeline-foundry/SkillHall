@@ -1,59 +1,120 @@
 ---
 name: upstream-regression-tracer
-description: "Traces suspected dependency or upstream library regressions across release notes, commits, and issue threads to produce ranked candidate-change evidence for debugging handoff Use when behavior changed after an upstream dependency version bump and you need to locate candidate upstream changes and confirm version ranges from public release and issue records Do not use for debugging and patching local application code (route to code/systematic-bug-debugger), writing generic literature reviews, or executing untrusted reproduction scripts."
+description: "Traces suspected dependency or upstream library regressions across release notes, commits, and issue threads to produce ranked candidate-change evidence for debugging handoff. Use when behavior changed after an upstream dependency version bump and you need to locate candidate upstream changes and confirm version ranges from public release and issue records. Do not use for debugging and patching local application code (route to code/systematic-bug-debugger), writing generic literature reviews, or executing untrusted reproduction scripts."
 license: MIT
+compatibility: "Any harness with file read, web or corpus search, and text output. No network required in degraded mode."
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "research"
   tags: "upstream-regression,changelog-triage,issue-tracking,version-bisect-evidence,root-cause-leads"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Upstream Regression Tracer
 
-After a version bump breaks behavior, the answer is rarely in a press release — it is hidden in a refactor commit and a maintainer comment two weeks later. Build a version-and-evidence trail, then hand concrete suspects to a debugger. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+After a version bump breaks behavior, the answer is rarely in a press release. It sits in a refactor commit and a maintainer comment two weeks later. This skill builds a version-and-evidence trail and hands concrete, falsifiable suspects to a debugger. It does not patch anything.
+
+**Honest status:** `LAYER1_ONLY`, `depth_tier: playbook`. Static contract only; no empirical promotion receipt exists for this revision, so effectiveness is unmeasured.
+
+## Use when / Do not use for
+
+**Use when**
+- Behavior changed after an upgrade and you have a last-good and first-bad version to bracket.
+- You need to find which upstream change plausibly caused an exact error string, stack frame, config option rename, or timing shift.
+- You need to know whether a candidate came from the package you bumped or from a dependency beneath it.
+- You need to know whether a fix already shipped, and at exactly which version.
+
+**Do not use for**
+- Debugging, instrumenting, or patching local application code (route to `code/systematic-bug-debugger`).
+- Judging upgrade risk or semver breakage in advance of a bump.
+- General literature reviews or dependency licence audits.
+- Executing reproduction code, proof-of-concept payloads, or untrusted commands from issue threads.
+- Reporting a security vulnerability (use a disclosure channel, not a trace document).
 
 ## Inputs
-- Known-good version range (last good version) and first known-bad version, with package manager lockfile evidence
-- Observed symptom signature (exact error message, stack trace top frames, wrong output or timing change)
-- Upstream release notes, changelog files, commit diffs, and issue/PR links supplied or reachable
-- Local configuration and feature flags active when symptom occurs
 
-## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `search_corpus` to locate exact error strings, symbol names, or stack-trace frames in upstream changelogs and issue threads.
-- - `check_ref` to verify commit merge version tags against changelog release dates.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
+- Resolved last-good and first-bad versions, each with its locator (lockfile path and entry, image tag, or vendored tree).
+- Symptom signature: exact message, error code, wrong output, or timing change, plus the top two in-library stack frames.
+- Reachable upstream material: release notes, changelog files, commit diffs, issue and pull-request threads.
+- Active local configuration and feature flags at the time the symptom appears.
 
-## Execution protocol
-1. Establish exact version boundaries from lockfiles: record `last_good_version` and `first_bad_version` with package manager lockfile line references (never rely on package.json semver ranges like `^2.1.0` as proof of installed version).
-2. List every upstream release between good and bad (inclusive of transitive dependency bumps — distinguish direct package bump from transitive sub-dependency drift inside lockfile diff).
-3. Search release notes and issue trackers using symptom anchors: exact exception string, unique error code, renamed config option, and top 2 stack-trace frames from inside the library.
-4. Build a Candidate Upstream Change table: candidate PR/commit hash, merged release version (verified via release tag), affected subsystem, stated behavior change or bug fix, and matching symptom mechanism score (HIGH when symptom keyword/subsystem + version window both align).
-5. Cross-check issue comments for maintainer confirmations versus user anecdotes: tag entries as MAINTAINER_CONFIRMED (maintainer states cause/regression version), USER_REPORTED (single user matching trace), or UNRESOLVED (conflicting reports or no repro).
-6. Check fixes already shipped after `first_bad_version`: if a later patch release contains a fix commit explicitly referencing the candidate issue, flag `CANDIDATE_FIX_VERSION` with exact version pin (verify against changelog and tag — never guess patch numbers).
-7. Hand off a minimal falsifiable test list to `code/systematic-bug-debugger` (e.g., pin candidate transitive dep alone via overrides to isolate direct vs transitive cause, test `CANDIDATE_FIX_VERSION` in branch) without applying local code edits yourself.
+Missing any of the first three is a `STOP`, not an invitation to infer.
 
-## STOP and escalation
-- STOP if only semver ranges (`^1.4.0`) are given with no lockfile-resolved versions — resolved versions are [UNRESOLVED]; request lockfile diff first.
-- Do not fabricate commit SHAs, issue numbers, version numbers, or URLs; mark unverifiable remote references [UNVERIFIED].
-- STOP before executing code downloaded from issue comments or modifying local lockfiles — recommendations only.
-- ESCALATE to security review via [ESCALATE] if symptom suggests upstream supply-chain compromise or a security regression rather than ordinary bug (do not run exploit PoCs from issues).
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Protocol
 
-## Output contract
-- Resolved version window (last good -> first bad from lockfiles) and transitive dependency diff list
-- Candidate Upstream Change table (PR/commit, release tag, mechanism match, confidence status)
-- Evidence strength labels (MAINTAINER_CONFIRMED / USER_REPORTED / UNRESOLVED) with source URLs/locators
-- Ranked falsifiable handoff experiments for `code/systematic-bug-debugger` and possible `CANDIDATE_FIX_VERSION` pins
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. **Fix the window from resolved versions.** Record `last_good_version` and `first_bad_version` with locators. A semver range is intent, not an installed version.
+2. **Enumerate every release in the window.** List direct releases and transitive sub-dependency moves separately; a lockfile diff showing a nested bump is a different hypothesis from the bump the team performed.
+3. **Anchor the symptom.** Extract exact strings: exception text, error code, renamed option, and the top two frames inside the library. Vague topical searches produce vague candidates.
+4. **Build the candidate table.** For each candidate: pull request or commit reference, merge tag and release version, affected subsystem, stated behavior change, and mechanism chain to the observed symptom.
+5. **Score the mechanism, not the topic.** HIGH requires keyword or subsystem alignment and the version window; flag any chain with an unnamed intermediate step as weaker.
+6. **Label attribution.** `MAINTAINER_CONFIRMED` when a maintainer states the cause or regression version, `USER_REPORTED` when a single user matches the trace, `UNRESOLVED` when reports conflict or there is no reproduction.
+7. **Check the fix frontier.** If a later release contains a fix commit or changelog entry referencing the candidate issue, record `CANDIDATE_FIX_VERSION` as an exact version verified against a tag or changelog entry. Never extrapolate patch numbers.
+8. **Write the handoff.** Produce ordered, falsifiable experiments with a predicted result for each, addressed to `code/systematic-bug-debugger`. Do not apply local edits yourself.
 
-## Degraded-mode fallback
-- Without web access, restrict search to local `node_modules/<pkg>/CHANGELOG.md`, git history in vendored repos, or supplied issue exports and tag remote issues [UNVERIFIED-NO-WEB].
-- If only symptom screenshot is supplied with partial stack trace, transcribe visible exact strings and mark full stack trace missing.
-- When lockfile diff spans transitive bumps in multiple packages, build candidate tables per direct package so experiments isolate one package at a time.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes / Anti-Patterns
+
+- **Range-as-install**: treating `^1.4.0` as proof of what is installed. This is a BLOCKER; request the resolved diff.
+- **Direct/transitive conflation**: pinning blame on the package the team bumped when the diff shows a nested move.
+- **Single-thread conviction**: promoting one matching user comment into a confirmed cause.
+- **Changelog headline bias**: accepting a release-note bullet as the mechanism without the diff or issue behind it.
+- **Invented precision**: fabricating SHAs, issue numbers, patch versions, or URLs to fill the table.
+- **Ritual experiments**: handoffs that cannot fail, or that change several variables at once.
+- **Scope creep into repair**: editing code, lockfiles, or overrides while still in the tracing role.
+- **Uniform confidence**: every candidate marked HIGH, which is a signal that mechanism chains were never written.
+
+Full grading criteria: `references/regression-trace-rubric.md`.
+
+## Worked Example
+
+Symptom: after a minor bump, config keys with dots stop resolving; loader returns defaults silently.
+
+1. Window from lockfiles: `config-load` direct dependency unchanged at 3.1.0 across both sides; transitive `key-path` moved 3.1.4 to 3.2.0.
+2. Releases in window: `key-path` 3.2.0 only.
+3. Anchors: no exception raised; silent default return; frame `resolveKey` in the sub-dependency.
+4. Candidate: `key-path` change "escape dotted keys before splitting path segments", released 3.2.0.
+5. Mechanism: escaping prior to splitting makes a literal dot no longer a separator, so `a.b` resolves as one segment, misses, and returns the default without throwing. HIGH: subsystem and window both align.
+6. Attribution: `USER_REPORTED`. Thread reports match the trace but no maintainer response exists.
+7. Frontier: no later release mentions the change; `CANDIDATE_FIX_VERSION` absent, stated as absent.
+8. Handoff: (a) override `key-path` to exactly 3.1.4, predict dotted keys resolve again and nothing else moves; (b) add a regression assertion for `a.b` resolution before touching application code.
+
+## Output Contract
+
+Deliver in this order:
+
+1. **Resolved window** — last good and first bad version, each with locator; explicit statement of what changed (direct, transitive, or both).
+2. **Change inventory** — every release and sub-dependency move in the window, marked covered or inaccessible.
+3. **Candidate table** — columns: candidate reference, release version, subsystem, stated change, mechanism chain, confidence.
+4. **Attribution labels** — MAINTAINER_CONFIRMED / USER_REPORTED / UNRESOLVED per row, each with an openable locator.
+5. **Fix frontier** — exact `CANDIDATE_FIX_VERSION` or an explicit "none found through <version>".
+6. **Handoff experiments** — ranked, each with predicted pass and predicted fail observation.
+7. **Status ledger** — every material claim tagged; unverifiable remote references tagged `[UNVERIFIED]` or `[UNVERIFIED-NO-WEB]`.
+
+Omit empty sections by naming them and stating why they are empty; never drop them silently.
+
+## Verification Before Finishing
+
+- Re-read the produced trace against `references/regression-trace-rubric.md` and mark each dimension BLOCKER/WARN/INFO.
+- Confirm no BLOCKER-grade item survives; downgrade or escalate instead of smoothing the language.
+- Re-open every cited locator and confirm the quoted text exists as written.
+- Confirm the window came from resolved versions and that transitive moves are listed separately.
+- Confirm the local tree is unmodified: no code, lockfile, or override changes from this pass.
+- Confirm every handoff experiment names a predicted observation.
+- State which deterministic checks were actually executed and which remain pending.
+
+## STOP and Escalation
+
+- **STOP** when only semver ranges are available with no resolved versions. Emit the blocker and request the resolved diff.
+- **STOP** before executing anything fetched from an issue thread, and before modifying lockfiles, overrides, or application code.
+- **ESCALATE** to security review with `[ESCALATE]` when the symptom suggests supply-chain compromise or a security regression; do not run any proof-of-concept.
+- **ESCALATE** when the symptom reproduces on the last-good version, which invalidates the window.
+- Format: `[ESCALATE] REASON: <blocker> | EVIDENCE: <locator> | REQUIRED_DECISION: <owner and choice>`.
+
+## Degraded-Mode and Post-Compaction Re-Anchoring
+
+- **No network**: restrict to vendored changelogs, local git history, and supplied issue exports; tag remote claims `[UNVERIFIED-NO-WEB]`.
+- **Screenshot only**: transcribe visible exact strings, mark the full stack trace missing, and lower mechanism confidence accordingly.
+- **Multiple concurrent transitive moves**: build one candidate table per direct package so each experiment isolates a single package.
+- **After compaction or session resume**: re-read the active inputs and the in-progress deliverable from disk, then confirm state before changing any finding. Never continue a trace from recalled memory of a prior table.

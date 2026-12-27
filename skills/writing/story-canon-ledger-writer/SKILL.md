@@ -1,60 +1,121 @@
 ---
 name: story-canon-ledger-writer
-description: "Builds and updates a compact, versioned story canon ledger with chapter provenance for character facts, timelines, world rules, and open plot threads so writing can resume after context loss Use when writing a long novel, serial fiction, or multi-author worldbuilding project across many sessions where full manuscripts exceed context windows Do not use for auditing an existing finished manuscript for inconsistencies from scratch (route to writing/consistency-auditor), structuring plot beats or act arcs (route to arts/narrative-structure-editor), or editing prose line-by-line."
+description: "Builds and updates a compact, versioned story canon ledger that keeps character facts, timelines, world rules, and open threads citable by chapter provenance so drafting can resume after context loss. Use when writing a long novel, serial fiction, or multi-author worldbuilding project across many sessions where the manuscript exceeds the context window, when re-anchoring after compaction on a saved ledger file, or when tracking retcon scope and unreliable-narrator knowledge gaps. Do not use for auditing a finished manuscript for inconsistencies from scratch (route to writing/consistency-auditor), structuring plot beats or act arcs (route to arts/narrative-structure-editor), or line-editing prose."
 license: MIT
+compatibility: "Any harness able to read and write plain UTF-8 text files; no network access, no external packages."
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "writing"
   tags: "story-canon,continuity-ledger,worldbuilding-state,context-reanchor,serial-fiction"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Story Canon Ledger Writer
 
-Borrow state-contract re-anchoring for fiction: store exact world canon with provenance and timestamps, mark rumors versus confirmed truth, and re-anchor on the ledger rather than a model's memory. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Keep the world's settled state outside the model's memory. The ledger is a small, versioned, chapter-cited packet of what is true, who believes what, what the rules permit, and what is still hanging open. Every update re-anchors on the file on disk, never on recollection.
+
+Honest status: `LAYER1_ONLY`, `depth_tier: playbook`. This protocol is a static contract. Its accuracy, its survival under smaller or quantized models, and its net time savings are unmeasured for this revision. Treat any effectiveness claim as untested.
+
+## Use when
+
+- Drafting a long novel, serial, or shared-world project across sessions where the full text no longer fits in context.
+- Resuming after a compaction or a new session and needing the current story state before writing the next scene.
+- Tracking which characters know which secrets versus what the reader knows.
+- Recording an author retcon with an explicit effective chapter range.
+- Keeping a ledger inside a token budget by splitting active rows from archived ones.
+
+## Do not use for
+
+- Auditing a finished manuscript for plot holes from scratch; that is a full-corpus read, not a ledger update.
+- Planning act structure, beats, or narrative arcs.
+- Line-editing prose, dialogue rhythm, or voice.
+- Writing blurbs, query letters, or cover briefs.
 
 ## Inputs
-- Chapters, scenes, or author notes supplied since last ledger version (with chapter/scene IDs)
-- Previous ledger file on disk (if exists — re-read via `read_target`, never update from memory)
-- Author-declared canon hierarchy (published manuscript > author outline > character rumor/dialogue claim)
-- Ledger size budget (e.g., <= 1,500 tokens active packet plus archive file for inactive entries)
 
-## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `write_artifact` to write updated `canon-ledger.md` and `canon-archive.md` when output path supplied (always read prior version before overwriting).
-- - `search_corpus` to find conflicting earlier statements across supplied chapters before updating a canon fact.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
+- New or changed source material: chapters, scenes, or author notes, each with a chapter or scene identifier.
+- The existing ledger file on disk, if one exists, read again in this session.
+- The author's declared canon hierarchy (published text > outline > character claim).
+- An active-packet size budget, for example 1,200 tokens, plus the archive file path.
 
-## Execution protocol
-1. Re-anchor Before Update rule: if ledger file exists on disk, ALWAYS `read_target` the current ledger file (in sequential line-range chunks if file exceeds remaining context) and record its `Ledger Version` label (use `L-001`, `L-002`... counters distinct from package version) and last chapter covered — never update ledger from conversational memory after compaction.
-2. Maintain Four Canon Tables with chapter provenance on every row: (1) Character Fact Sheet (character ID, canonical fact value, truth status `CONFIRMED_CANON` vs `CHARACTER_CLAIM` vs `CHARACTER_BELIEF` vs `RUMOR_UNVERIFIED`, established chapter, last updated chapter); (2) Timeline & Location Clock (track BOTH `Story Chronology Date` and `Reading Order Chapter #` separately for non-linear flashbacks, plus per-POV location, flagging physical impossibility `TIMELINE_TRAVEL_CONFLICT` only on same-timeline travel); (3) World Rules & Mechanics Constraints (exact numeric limits like jump range km or cooldown hours with source chapter and effective chapter bounds for retcons); (4) Open Plot Threads (`OPEN` thread ID, planted chapter, last touched chapter — flag `DORMANT_THREAD` with chapters-dormant count after configurable threshold as author reminder, never auto-resolve).
-3. Distinguish Canonical Truth from Unreliable Speech: what a character says in dialogue (`I never went to Harbor`) is `CHARACTER_CLAIM` not `CONFIRMED_CANON` — record observed narrator fact alongside character's public claim and who heard it so dramatic irony and deception plots survive instead of being flattened into false errors.
-4. Handle Retcons & Overrides Explicitly: author-approved retcons go in `RETCON LOG` with `Old value (chapter) -> New value (chapter) | Effective chapter range | Author confirmed: YES`; if retcon is explicitly 'effective Chapter N onwards' (non-retroactive), earlier chapters BEFORE N still obey OLD rule and scenes there must be checked against old rule (`RETROACTIVE_SCOPE_CHECK`); draft contradictions without author override go into `CONTINUITY_CONFLICT [UNRESOLVED]` block rather than silently overwriting.
-5. Budget Split Active vs Archive: keep `canon-ledger.md` active packet within token budget (holding active characters in last/next chapters plus permanent rules and compact 1-line dormant-thread watch entries) and move inactive characters and detailed retired-thread history to `canon-archive.md` with pointer — keep a single active source of truth per character row (never have stale duplicate row in both files with conflicting states!).
-6. Verify Ledger Integrity via `verify_state`: count character rows before and after update (new active + archived count must equal prior total unless author explicitly merged/deleted characters in `MERGE LOG`!), check every `OPEN` thread references known IDs, check chapter locators non-empty on every row, and compute active token estimate (`chars/4`) vs budget before atomic write.
-7. Emit Session Re-Anchor Brief at top of active ledger (<=10 lines): current story day/location of main POV, physical condition (exact injury side!), who currently believes what false/true claims, must-remember active constraints (cooldown hours, retcon effective point), and immediate open crisis from last chapter.
+If the hierarchy or the budget is absent, state the default you are assuming in the ledger header and proceed.
 
-## STOP and escalation
-- STOP before updating from memory after context compaction without `read_target` on existing ledger file on disk — memory hallucination silently deletes characters and rewrites canon.
-- Never promote `CHARACTER_CLAIM` or `RUMOR_UNVERIFIED` to `CONFIRMED_CANON` without narrated evidence or explicit author note.
-- STOP if retcon effective scope (retroactive vs from-chapter-onwards) is ambiguous and changes whether a past scene violates rules — mark effective scope `[UNRESOLVED]` and ask author.
-- Do not invent plot resolutions for open threads — record author intent only when supplied, otherwise `Payoff plan: [UNPLANNED-OPEN]`.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Protocol
 
-## Output contract
-- `canon-ledger.md` Header (`Ledger Version L-###`, last chapter covered, active token estimate vs budget, 10-line Session Re-Anchor Brief)
-- Character Canon Table (`CONFIRMED_CANON` / `CHARACTER_CLAIM` / `CHARACTER_BELIEF` / `RUMOR_UNVERIFIED` truth tags and chapter locators)
-- Dual-Axis Timeline & POV Location Clock (`Story Chronology Date` + `Chapter #`, `FLASHBACK` tags vs `TIMELINE_TRAVEL_CONFLICT`)
-- World Rules Table and Open Plot Threads (`DORMANT_THREAD` compact watch lines)
-- `RETCON LOG` (with `Effective chapter range`), `CONTINUITY_CONFLICT [UNRESOLVED]` block, and archive pointer to `canon-archive.md` with row-count reconciliation
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. **Re-anchor before update.** If a ledger file exists, read it from disk in sequential line ranges until the last row is seen, and record its version label (`L-001`, `L-002`, ... as a ledger counter distinct from the package version) and the last chapter covered. Never update from conversational memory after a compaction.
+2. **Keep four canon tables, each row cited by chapter.** (a) *Character facts*: character id, canonical value, truth tag, established chapter, last touched chapter. (b) *Timeline and location clock*: story chronology date and reading-order chapter number as separate columns, per-POV location, `FLASHBACK` placement tags. (c) *World rules*: exact numeric limits with unit, source chapter, and effective range. (d) *Open threads*: thread id, planted chapter, last touched chapter, payoff plan.
+3. **Separate narrated fact from spoken claim.** A line of dialogue is a `CHARACTER_CLAIM`, not truth. Store the observed narration beside the claim and note who heard it, so deception plots and dramatic irony survive instead of being flattened into false errors.
+4. **Scope every retcon explicitly.** Author-approved changes go to a retcon log as *old value (chapter) -> new value (chapter) | effective range | author confirmed*. When the change applies "from Chapter N onwards", scenes before N are still judged by the old rule.
+5. **Split active packet from archive.** Keep characters present in the last or next chapters, permanent rules, and one-line dormant-thread watch entries in the active file; move inactive characters and retired history to the archive with a pointer. Exactly one owner row per character at all times.
+6. **Reconcile before writing.** Confirm active plus archived counts equal the prior total unless an explicit merge log explains the delta; confirm every open thread references a known id; confirm every row has a non-empty locator; estimate the active packet at characters divided by four against the budget.
+7. **Emit the session brief.** At the top of the active file, in ten lines or fewer: current story day and location for the main POV, physical condition including which side, who currently believes what false claim, active constraints such as cooldowns and retcon effective points, and the immediate open crisis.
 
-## Degraded-mode fallback
-- If only chapter summaries without full text supplied, record provenance tag `SUMMARY-ONLY` and verify exact quotes/numbers in full chapter before treating as immutable.
-- When two POV characters hold conflicting beliefs, store one row per POV belief tagged by owner rather than merging into one disputed fact.
-- If output path not supplied, emit full updated ledger text inside labeled Markdown block `FILE: canon-ledger.md` and mark `INLINE_ONLY_NOT_WRITTEN`.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes and Anti-Patterns
+
+| Failure | What it looks like | Guard |
+| :--- | :--- | :--- |
+| Memory overwrite | Ledger rebuilt from a summary; rows silently vanish | Read the disk file first; back up before writing; reconcile counts |
+| Rumor as canon | A character's lie appears as settled fact | Truth tag required on every row; promotion needs narration or an author note |
+| Retcon scope creep | Old rule applied after its replacement, or the reverse | Effective range on every retcon row; unresolved scope escalates |
+| Unplanned resolution | Ledger asserts a payoff the author never wrote | Default to `[UNPLANNED-OPEN]` |
+| Synopsis creep | Scene prose accumulates in the ledger | Store constraints and locators only |
+| Duplicate ownership | Same character in active and archive with different states | Move the row on return; never copy |
+| Belief flattening | Two POV beliefs merged into one "disputed" cell | One row per believing owner |
+| Silent dormancy | A thread quietly disappears from the watch list | Dormancy yields a compact watch line, never a closure |
+
+## Worked Example
+
+Input: ledger `L-004` covers Chapter 10. Chapter 11 narrates two `fold` jumps one hour apart, each 40 km, and Kael lies to Voss about the key's location. A Chapter 12 author note approves a `fold` cooldown of 4 hours "effective Chapter 12 onwards".
+
+Resulting `L-005`:
+
+- World rules: cooldown 4 hours, effective Chapter 12+, non-retroactive, author confirmed; declared per-hop range unchanged at 50 km.
+- Rule audit: Chapter 11 predates the effective point, so the old 12-hour cooldown governs; a one-hour interval is below it, so the scene is flagged as a violation candidate. The distance check passes, because 40 km per hop is under the 50 km per-hop limit even though the total is 80 km.
+- Characters: Kael's statement about the key is a claim known to be false, tagged as such and kept away from settled truth; Voss holds a deceived belief; the real location stays unresolved.
+- Author is given repair options and chooses none of them yet.
+
+## Output Contract
+
+- **Header**: ledger version label, last chapter covered, estimated active size against budget, ten-line session brief.
+- **Character table** with truth tags (`CONFIRMED_CANON`, `CHARACTER_CLAIM`, `CHARACTER_BELIEF`, `RUMOR_UNVERIFIED`) and chapter locators.
+- **Dual-axis timeline** separating chronology date from reading position, with `FLASHBACK` tags and physical-state notes.
+- **World rules table** with units, source chapters, and effective ranges.
+- **Open threads** with planted and last-touched chapters, plus compact dormant watch lines.
+- **Retcon log** and an unresolved-conflict block for anything lacking author confirmation.
+- **Archive pointer** naming the archive file and the reconciled row counts.
+- `[UNRESOLVED]` on any material claim lacking evidence.
+
+## Verification Before Finishing
+
+Grade the output against `references/canon-integrity-rubric.md` before reporting. Minimum gate:
+
+1. Prior version was read from disk and its rows are accounted for; counts reconcile or the merge log explains the difference.
+2. Every row has a truth tag and a locator; no claim was promoted without evidence.
+3. Every retcon states an effective range and an author confirmation.
+4. Flashbacks are placed on the chronology axis, not reported as travel conflicts.
+5. Active packet estimate is within the stated budget.
+6. Re-anchor brief is ten lines or fewer and names the open crisis.
+7. Zero BLOCKER findings from the rubric. Report WARN and INFO findings explicitly rather than fixing them silently.
+
+## STOP and Escalate
+
+Emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <chapter locator> | REQUIRED_DECISION: <owner and choice>` and halt when:
+
+- The only available state is memory after a compaction and the disk ledger cannot be read.
+- A retcon's effective scope is ambiguous and the ambiguity decides whether a past scene is legal.
+- Two source artifacts contradict each other and no canon hierarchy resolves them.
+- The user asks to overwrite the ledger from recollection to save tokens, or to resolve an open thread the author has not planned.
+- A truth tag would have to be promoted on inference alone.
+
+Never invent a payoff, a rule value, or an author decision to clear a blocker.
+
+## Degraded Mode and Post-Compaction Re-Anchor
+
+- **Summaries without full text**: tag provenance as summary-derived and recheck exact figures against the chapter before treating a row as fixed.
+- **No write access**: emit the full updated ledger inline inside a labeled block marked `INLINE_ONLY_NOT_WRITTEN`.
+- **Small context window**: update one table per pass, print plain lines instead of tables, and state which tables remain stale.
+- **Retrieval or read failure**: report the failure and the last verified version label; do not guess at rows.
+- **After compaction or session resume**: read the active sources and the saved deliverable from disk, restate the version label and last chapter covered, and confirm counts before changing any finding.

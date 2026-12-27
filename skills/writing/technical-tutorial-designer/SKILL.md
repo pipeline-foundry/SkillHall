@@ -1,63 +1,120 @@
 ---
 name: technical-tutorial-designer
-description: "Author a procedural tutorial that starts at a normal entry point, states prerequisites and version constraints, gives reproducible steps with expected outputs, and includes recovery paths. Use when the job is to teach one concrete technical task from supplied setup, commands, and behavior. Do not use for README marketing copy, API reference, release notes, or setup paths and flags that are not grounded in supplied facts."
+description: "Author a grounded, reproducible procedural tutorial that starts at a normal entry point, states prerequisites and version constraints, gives one action per numbered step with expected observable outputs, verifies each phase, and recovers safely from named failures. Use when the job is to teach one concrete technical task from supplied setup, commands, and observed behavior. Do not use for README marketing copy, API reference, release notes, lesson plans, or procedures requiring flags and setup paths that are not grounded in supplied facts."
 license: MIT
+compatibility: "agentskills.io/v1; pure-judgment editorial craft, no runtime dependency."
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "writing"
   tags: "technical-writing,procedural-tutorial,prerequisites,version-constraints,troubleshooting,verification"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
-# Technical Tutorial Designer
+# technical-tutorial-designer
 
-Write a grounded, runnable tutorial that helps a reader complete one technical task and recover from named failures. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Design a tutorial a reader can traverse once, successfully, without guessing. Every step is grounded in supplied facts; every gap is labeled instead of filled.
+
+**Honest status:** `LAYER1_ONLY`, `depth_tier: playbook`. Static lint plus the domain rubric in `references/tutorial-grounding-rubric.md`. No SHA-pinned promotion receipt is bound to this revision, so empirical teaching effectiveness is unmeasured.
 
 ## Inputs
 
-- Task outcome and intended reader
-- Supported versions, platforms, and normal entry point
-- Supplied commands, inputs, and expected observable outputs
-- Known errors, recovery actions, and constraints
+- Task outcome and intended reader profile.
+- Supported versions, platforms, and the normal entry point.
+- Supplied commands, inputs, and literal expected outputs.
+- Known errors, recovery actions, rollbacks, and constraints.
 
 ## Abstract Capability Contract
 
-- `read_target` to inspect the supplied brief, source artifacts and binding constraints.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to preserve provenance, distinguish observations from assumptions, and confirm the requested output against its constraints.
-- `emit_report` to deliver the decisions, findings or proposed work with evidence and next action.
+- `read_target` — read the brief and every supplied artifact before writing.
+- `verify_state` — separate supplied facts from assumptions; tag each unsupplied fact.
+- `apply_rubric` — work the checklist in `references/tutorial-grounding-rubric.md` and record actual findings.
+- `emit_report` — deliver the tutorial plus gaps, placeholders, and untested claims.
 
-## Execution protocol
+## Protocol
 
-1. State one task outcome, the starting state, and a prerequisite checklist; label any version or platform fact that was not supplied as needing confirmation.
-2. Start at the normal entry point supplied for the tool and keep required actions in order; do not invent flags, menus, file paths, credentials, or hidden setup steps.
-3. Write one action per numbered step with exact input or command and the expected observable output; place version constraints beside the steps they affect.
-4. Add a verification after each major phase that confirms the prior state before the reader continues; distinguish expected output from error symptoms.
-5. For each named failure, give a safe diagnosis, a recovery or rollback, and when to stop; do not recommend broad permission changes, destructive resets, or sharing secrets.
-6. Mark placeholders clearly and keep optional variations separate so the main path stays reproducible.
-7. Walk the sequence once checking prerequisites-before-use, ordering, output-to-next-step continuity, and unverified claims; flag anything that still needs testing.
+1. **Frame.** One outcome, one reader, one starting state. Prerequisite checklist in the order the reader will hit them.
+2. **Open at the real entry point.** Use the supplied console, CLI, or dialog. Never invent flags, menus, paths, credentials, or hidden setup.
+3. **One action per step.** Each numbered step = action + exact input/command + expected observable output. Version and platform constraints sit beside the step they govern.
+4. **Verify each phase.** Insert an explicit check that confirms prior state before the reader continues, and state how a success signal differs from an error symptom.
+5. **Recover per named failure.** Diagnosis → safe recovery or supplied rollback → stop condition. No privilege escalation, no `--force`, no secret in a command.
+6. **Keep the main path linear.** Placeholders marked with their source; optional variations isolated after the main path.
+7. **Walk it once.** Check prerequisites-before-use, ordering, output-to-next-step continuity, and every claim against the brief; apply the rubric line by line before delivering.
 
-## STOP and escalation
+## Failure Modes / Anti-Patterns
 
-- Stop when each step has a prerequisite or prior state, exact action, expected output, verification, and next state, or is explicitly marked unverified.
-- Stop if the supplied entry point, versions, or commands are too incomplete for a safe path; deliver a draft with labeled gaps and no invented details.
+| Antipattern | Symptom | Fix |
+| :--- | :--- | :--- |
+| Invented mechanics | Flag or menu the brief never supplied | Delete it or tag `[NEEDS-CONFIRMATION]` |
+| Hidden prerequisite | Step 3 assumes an unlisted sign-in | Move it into the checklist |
+| Elevation as recovery | "Rerun as administrator" | Use the supplied role/permission path or stop |
+| Documentation dump | Reference tables pasted as steps | Cut to the single traversed path |
+| Confidence narration | "simply", "just", "obviously" | Replace with the real action or a check |
+| Fake output | Plausible log invented for a gap | Neutral observation prompt, flagged |
+| Version sprinkling | Same version note on every step | Attach only where behavior changes |
+| No success signal | Ends without confirmation | Add observable completion check |
 
-## Output contract
+Full severity grading and edge cases: `references/tutorial-grounding-rubric.md`.
 
-- Tutorial with one outcome, prerequisites, and version or platform constraints
-- Numbered steps with exact commands or inputs and expected observable outputs
-- Verification points and a recovery table for named failures
-- Explicit gaps, placeholders, and untested assumptions
+## Worked Example (compressed)
 
-## Degraded-mode fallback
+Supplied facts: CLI 2.4+; `acme open`; `acme export --format csv --out report.csv`; output `Exported 240 rows to report.csv`; `permission denied` = folder not writable; no credentials.
 
-- If expected output is missing, use a neutral observation prompt such as what the reader should see and flag it for verification rather than inventing output.
-- If version support is unknown, mark the constraint as must-confirm and keep platform-specific branches explicit.
-- If an artifact, test or measurement is unavailable, state that evidence is pending; do not claim a live or empirical result.
-- After lost session context, re-read the supplied source and current decisions before continuing when a workflow is stateful.
+**Outcome:** export the workspace to CSV.
+**Prerequisites:** Acme CLI 2.4 or later; an open workspace; no credentials required.
+
+1. Run `acme open`. **Expect:** the workspace name is printed. If it is not, stop — the entry point is wrong.
+2. Run `acme export --format csv --out report.csv`. **Expect:** `Exported 240 rows to report.csv`.
+3. **Verify:** `report.csv` exists and the row count matches the confirmation.
+
+**Recovery:** `permission denied` → the current folder is not writable; switch to a writable folder and rerun. Do not broaden permissions.
+**Not covered:** formats other than CSV; exporting without a workspace.
+
+Note what did not happen: no `--force`, no elevated rerun, no invented output line.
+
+## Output Contract
+
+1. **Outcome & reader** — one sentence, plus starting state.
+2. **Prerequisites** — ordered, with version/platform constraints attached.
+3. **Steps** — numbered, one action each, each with input and expected observable output.
+4. **Verification points** — after each phase, with success vs error symptom.
+5. **Recovery table** — `failure | diagnosis | safe recovery or rollback | stop condition`.
+6. **Boundary** — what the tutorial does not cover.
+7. **Gaps** — placeholders, `[NEEDS-CONFIRMATION]` tags, and untested claims.
+8. **Verification record** — rubric checklist result and any unresolved WARN.
+
+## Verification Before Finishing
+
+Re-read the draft against `references/tutorial-grounding-rubric.md`:
+
+- BLOCKER count is zero (invented mechanics, hidden prerequisites, unsupported versions, elevation, secrets, no success signal, destructive step without rollback).
+- Remaining WARNs are either fixed or listed under Gaps with a reason.
+- Every command, flag, path, and output string appears in the brief.
+- The draft satisfies all eight Output Contract sections.
+
+End the response with: `RUBRIC: references/tutorial-grounding-rubric.md | BLOCKERS: <n> | WARNS: <n> | GAPS: <n>`.
+
+## STOP / Escalate
+
+Emit `[ESCALATE]` and halt instead of guessing when:
+
+1. **Entry point missing** — no supplied starting console or command; deliver a draft skeleton with the gap labeled, invent nothing.
+2. **Fact conflict** — supplied version, output, and command contradict each other; state both readings and stop.
+3. **Unsafe recovery required** — the only supplied fix is escalation, credential sharing, or a destructive reset without rollback.
+4. **Outcome unverifiable** — no observable success signal exists anywhere in the brief.
+5. **Brief asks to omit a prerequisite** — refuse: a tutorial that hides a prerequisite is not reproducible.
+
+## Degraded-Mode Fallback
+
+- **No observable output supplied:** write a neutral observation prompt ("the reader should see a success confirmation") and tag `[NEEDS-CONFIRMATION]`; never fabricate console text.
+- **Version support unknown:** mark `must-confirm` and keep platform branches explicit rather than collapsing them.
+- **Small context or quantized model:** draft one phase per pass, then run the phase-boundary check before joining; emit plain lines instead of tables.
+- **Post-compaction or lost session state:** re-run `read_target` on the brief and `verify_state` on the draft before continuing, then re-check the prerequisite-to-step mapping from line 1.
+- **Rubric unavailable:** run the ten-item checklist from memory, tag `[UNVERIFIED-LOCAL-RUN]` in the verification record.
 
 ## Fixtures
 
-- `fixtures/trigger-suite.json`
-- `fixtures/eval-suite.json`
+- `fixtures/trigger-suite.json` — train/validation trigger split.
+- `fixtures/eval-suite.json` — capability, regression, and two holdout tasks.

@@ -7,7 +7,7 @@ metadata:
   spec: "agentskills.io/v1"
   category: "arts"
   tags: "fiction,screenwriting,storytelling,narrative,dramaturgy"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
 ---
 
 # Narrative structure editor

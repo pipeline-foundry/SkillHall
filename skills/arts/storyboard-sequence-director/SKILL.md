@@ -7,7 +7,7 @@ metadata:
   spec: "agentskills.io/v1"
   category: "arts"
   tags: "storyboard,cinematography,film,animation,motion"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
 ---
 
 # Storyboard sequence director
