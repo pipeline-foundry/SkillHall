@@ -1,138 +1,94 @@
 ---
 name: static-site-auditor
-description: Audit static web frontends, client-side renderers, and package installers for XSS and unsafe HTML injection sinks, unpinned external CDN supply-chain dependencies, root-absolute path leaks, archive Zip Slip traversal, UTF-8 BOM corruption, and missing dual-hash SHA-256 verification. Use when hardening static site generators, client scripts, or download installers before publishing. Do not use for visual UI styling, network penetration testing, or prose editing.
+description: "Audits static web frontends, client-side renderers, build scripts, and package installers for XSS and unsafe HTML injection sinks, unpinned CDN supply-chain dependencies, missing subresource integrity, CSP gaps, root-absolute path leaks, archive Zip Slip traversal, UTF-8 BOM corruption, and missing dual-hash SHA-256 verification. Use when hardening a static site generator, client script, or download installer before publishing. Do not use for visual UI styling or design review, active network penetration testing against live hosts, or prose copy-editing."
 license: MIT
+compatibility: "agentskills.io/v1"
 metadata:
-  version: "1.0.0"
+  version: "1.2.0"
   spec: "agentskills.io/v1"
-  category: "security"
-  tags: "security,xss,supply-chain,subpath,zip-slip,sha256,utf8"
-  status: "VERIFIED"
+  domain: "security"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
-# static-site-auditor
+# Static Site Auditor
 
-Audit static web frontends, client renderers, build scripts, and package
-installers for client-side injection, supply-chain drift, archive traversal,
-encoding corruption, and integrity gaps. Report exact `file:line` evidence and
-minimal remediations without executing untrusted payloads.
+Audit static frontends, client renderers, and package installers for injection sinks, supply-chain drift, archive traversal, encoding corruption, and integrity gaps. Every finding carries exact `file:line` evidence and a minimal remediation; untrusted payloads are never executed.
 
-Status: `[UNVALIDATED-DRAFT]` until a no-skill baseline shows positive lift and
-the Gate 7 matrix passes.
+Honest status: Layer-1 static contract with verifier-backed depth. The deterministic verifier and the domain rubric exist and are cited below; empirical effectiveness against real-world review is unmeasured and this revision carries no empirical verification badge.
 
 ## Inputs Expected
 
-- Target static site files, client scripts, generator code, or installer scripts.
-- External dependency policy (pinned versions + integrity hashes vs self-hosted).
-- Expected hosting path assumptions (subpath-safe relative paths) and archive rules.
-- Optional manifest or release checksum files used for dual-hash SHA-256 verification.
+- Target static site files: HTML, client JS, CSS, build generator code, installer scripts, manifests.
+- External dependency policy: pinned versions plus integrity hashes, or an approved self-hosting exception.
+- Hosting assumption: whether the site is served from a domain root or a subpath.
+- Optional release checksum or manifest files used for dual-hash SHA-256 verification.
 
 ## Abstract Capability Contract
 
-Use only these abstract verbs; adapters map them to runner primitives:
-
-- `list_workspace`: enumerate HTML, JS, CSS, build, installer, and manifest files in scope.
-- `read_target`: inspect sinks, extraction loops, URL builders, and hash checks with line numbers.
-- `search_corpus`: locate HTML injection sinks, remote CDN URLs, leading-slash paths, and extract calls.
-- `check_ref`: cross-check declared checksums, pins, and archive paths against safety invariants.
-- `propose_diff`: draft minimal hardening patches using safe DOM APIs and containment checks.
-- `run_verifier`: execute static security, encoding, and integrity checks and capture raw output.
-- `verify_state`: assert zero unresolved blockers, no BOM bytes, and valid dual-hash checks.
-- `emit_report`: deliver the structured static security audit report.
-
-Degraded fallback: if automated scanners cannot execute, perform static source
-inspection only, label checks `[STATIC-ONLY]`, and print exact verification
-commands for local execution.
+- `list_workspace` to enumerate HTML, JS, CSS, build, installer, and manifest files in scope.
+- `read_target` to inspect sinks, extraction loops, URL builders, and hash checks with line numbers.
+- `search_corpus` to locate HTML injection sinks, remote CDN URLs, root-absolute paths, and extract calls.
+- `check_ref` to cross-check declared checksums, pins, and archive paths against the rubric invariants.
+- `propose_diff` to draft minimal hardening patches using safe DOM APIs and containment checks.
+- `run_verifier` to execute `scripts/audit_static_site.py` and capture raw output.
+- `emit_report` to deliver the structured audit report defined in the Output Contract.
 
 ## Execution Protocol
 
-1. Map frontend assets, generators, and installer scripts via `list_workspace`;
-   search for high-risk sinks (`innerHTML`, `outerHTML`, `document.write`,
-   `insertAdjacentHTML`, inline event handlers, `eval`, unsafe URL schemes) via
-   `search_corpus`.
-2. Verify every dynamic value entering DOM or template output is either rendered
-   through safe text APIs (`textContent`, attribute allowlists) or strictly
-   escaped, and reject `javascript:` or `data:` URLs in href/src sinks.
-3. Inspect external scripts, stylesheets, fonts, and installer fetches for
-   unpinned floating versions (`@latest`, unversioned URLs) or missing
-   subresource integrity hashes and supply-chain provenance.
-4. Scan emitted HTML, JS, CSS, and JSON references for root-absolute path leaks
-   (`/assets/...`, `/api/...`) that break under subpath hosting or misroute
-   relative integrity lookups.
-5. Audit archive extraction code (zip, tar, bundle installers) for Zip Slip path
-   traversal: require resolved destination containment checks, reject `..`,
-   absolute paths, symlinks escaping root, and overwrite outside target directory.
-6. Check text source and generated files for UTF-8 BOM (`EF BB BF`) corruption
-   and mixed encoding that can break JSON parsers, shell scripts, or hash parity.
-7. Verify dual-hash SHA-256 checks: confirm installer/downloader compares both
-   the outer archive digest and expected manifest/inner-file digests using
-   lowercase hex SHA-256 before extraction or execution.
+1. Enumerate frontend assets, generator sources, and installer scripts; search for high-risk sinks: `innerHTML`, `outerHTML`, `document.write`, `insertAdjacentHTML`, `eval`, `new Function`, inline `on*` handlers, and `javascript:` URLs.
+2. Confirm every dynamic value reaching the DOM or template output is rendered through safe text APIs or strict context-aware escaping; reject unsafe URL schemes in href, src, and action sinks.
+3. Inspect external scripts, styles, and fonts for floating versions (`@latest`, `/latest/`) and for missing Subresource Integrity plus `crossorigin`.
+4. Scan emitted HTML, JS, CSS, and JSON references for root-absolute path leaks (`/assets/...`, `/api/...`) that break subpath hosting.
+5. Audit archive extraction for Zip Slip: require resolved-destination containment and reject `..`, absolute entry paths, and symlinks escaping the root.
+6. Check every text source and generated artifact for a UTF-8 BOM and mixed encoding.
+7. Verify dual-hash SHA-256: both the outer archive digest and the expected manifest or inner-file digest, in lowercase hex, before extraction or execution.
+8. Confirm each HTML document declares a Content-Security-Policy, preferring `script-src 'self'` with pinned hashes over `'unsafe-inline'`.
 
-## STOP and Escalation Rules
+## Failure Modes / Anti-Patterns
 
-- `STOP` if untrusted input flows directly into an unsafe HTML/script sink
-  without strict escaping or safe text-node rendering.
-- `STOP` if an archive extractor permits `..`, absolute entry paths, or
-  symlink targets to escape the destination root (Zip Slip).
-- `STOP` if an installer extracts or executes downloaded artifacts without
-  verifying dual-hash SHA-256 integrity (archive and manifest/file digests).
-- `STOP` if external CDN scripts load unpinned versions or lack integrity hashes
-  without an explicit approved exception.
-- `ESCALATE` if remediation requires rotating compromised release keys or
-  changing downstream trust boundaries outside owned files.
-- Escalation payload format:
-  `[ESCALATE] REASON: <text> | BLOCKED_STEP: <n> | EVIDENCE: <raw refs> | REQUIRED_DECISION: <text>`
+- Escaping quotes while still allowing a `javascript:` scheme in href or src.
+- Loading a CDN bundle with SRI but a floating `@latest` version, so the hash silently invalidates upstream.
+- Calling `extractall` or equivalent with no resolved-path containment check.
+- Checking a single SHA-256 for an archive while skipping manifest or inner-file verification.
+- Adding `script-src *` to silence CSP violations instead of removing the unsafe sink.
+- Reporting only a pattern match with no `file:line` evidence and no minimal remediation.
+- Treating an inert `application/ld+json` block as an executable inline script.
+
+## Worked Example
+
+Request: "Audit `index.html` and our zip installer before release."
+
+Finding set: `external-cdn-no-sri` and `unpinned-cdn-version` on the `@latest` bundle tag; `unsafe-inline-handler` on an `onclick` attribute; `javascript-url` on a placeholder link; `dangerous-html-sink` where a hash fragment is assigned to `innerHTML`; `missing-csp` because no policy meta exists. Remediation order: replace the sink with `textContent`, remove the inline handler for an addEventListener call, pin the CDN version with an integrity hash, then add a restrictive CSP.
+
+Fixture check: `fixtures/static-site-good.html` yields `RESULT: PASS`, exit code 0. `fixtures/static-site-bad.html` yields `RESULT: FAIL` with the seven blockers above, exit code 1.
 
 ## Output Contract
 
-```markdown
-## Static site security audit
+- Scope section: files inspected, check categories covered, and execution mode.
+- Findings table: ID, severity, category, `file:line`, evidence, minimal remediation.
+- Integrity and encoding summary across XSS sinks, CDN pinning, subpath leaks, Zip Slip, UTF-8 BOM, and dual-hash SHA-256.
+- Verification evidence: the verifier command and its raw result, or an explicit static-only label.
+- Escalations, residual risks, and one concrete next step.
 
-### Scope and threat checks
-- Files inspected, check categories covered, execution mode
+## Verification Before Finishing
 
-### Findings
-| ID | Severity | Category | File:Line | Evidence | Minimal remediation |
-|---|---|---|---|---|---|
+- Run `python scripts/audit_static_site.py <target> --format text --dry-run` and confirm exit code 0 with no blockers.
+- Re-run with `--format json` when a machine-readable finding list is required downstream.
+- Confirm zero unresolved placeholders and zero BOM bytes in every emitted artifact.
+- Confirm each cited path exists: `scripts/audit_static_site.py`, `references/static-site-rubric.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
 
-### Integrity and encoding summary
-- XSS sinks / CDN pinning / Subpath leaks / Zip Slip / UTF-8 BOM / Dual-hash SHA-256
+## Stop / Escalate / Degraded Mode
 
-### Verification evidence
-- Automated check command and raw result, or `[STATIC-ONLY]`
+STOP and block publication if untrusted input reaches an unsafe HTML or script sink without strict escaping, if an archive extractor permits traversal or symlink escape, if an installer extracts or executes without dual-hash SHA-256 verification, or if an external CDN asset is unpinned or missing integrity without an approved exception.
 
-### Escalations and risks
-- `[ESCALATE]` or `[UNCERTAIN]` items, or `none`
+ESCALATE when remediation requires rotating compromised release keys or changing a trust boundary outside the audited files, using the tagged escalation payload with reason, blocked step, evidence, and required decision.
 
-### Next step
-- one concrete action
-```
+**Degraded mode:** if runtime scanners cannot execute, perform static source inspection only, label checks `[STATIC-ONLY]`, and print the exact commands for local execution. If an external artifact cannot be fetched to compute its digest, mark it `[UNVERIFIED-EXTERNAL]` rather than fabricating a checksum. After lost session context, re-anchor on the current file list and open findings before continuing.
 
-## Degraded-Mode Fallbacks
+## Gotchas
 
-- If runtime scanners or byte-level tools are unavailable, inspect source files
-  directly and label unexecuted checks `[STATIC-ONLY]`.
-- If an external CDN resource or archive cannot be fetched to compute its digest,
-  mark the hash `[UNVERIFIED-EXTERNAL]` rather than fabricating a checksum.
-- If compact table rendering fails on a small tier, emit tagged lines:
-  `FINDING: <id> | SEV: <sev> | CAT: <category> | LOC: <file:line> | FIX: <remediation>`
-
-## Promotion Gate
-
-`[UNVALIDATED-DRAFT]` may not be removed until all of the following hold:
-
-- static lint passes with 0 blockers
-- trigger suite meets Gate 2 cardinality and 0.90 validation thresholds
-- at least 3 repeat runs pass on deterministic graders
-- at least 2 held-out fixtures and 1 regression fixture pass
-- zero `[BLOCKER-STATIC]`, `[BLOCKER-PORTABILITY]`, `[BLOCKER-SECURITY]`, or
-  `[BLOCKER-DRIFT]` findings
-
-## Fixtures
-
-- `fixtures/trigger-suite.json`
-- `fixtures/eval-suite.json`
-- `fixtures/unsafe-html-sink.md`
-- `fixtures/zip-slip-installer.md`
-- `fixtures/unpinned-cdn-bom.md`
-- `fixtures/expected.json`
+- A relative self-hosted asset needs no SRI; do not raise a supply-chain blocker for it.
+- A CSP delivered as an HTTP header is not visible in the repository; state the evidence locator or mark the check unverified.
+- A generator that adds a BOM on only one platform still fails the gate for that artifact.

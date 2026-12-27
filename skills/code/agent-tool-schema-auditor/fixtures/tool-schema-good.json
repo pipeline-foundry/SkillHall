@@ -1,0 +1,64 @@
+{
+  "schema_version": "2020-12",
+  "name": "refund_invoice",
+  "description": "Issue or preview a refund against an existing invoice. Amounts are integer cents and are capped by the invoice balance.",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false
+  },
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "invoice_id": {
+        "type": "string",
+        "description": "Opaque invoice identifier, for example inv_7f3a. Required; no default."
+      },
+      "amount_cents": {
+        "type": "integer",
+        "description": "Refund amount in cents, minimum 1 and maximum equal to the invoice balance; never a float.",
+        "minimum": 1,
+        "maximum": 500000
+      },
+      "reason_code": {
+        "type": "string",
+        "description": "Allowed refund reason; select one enum value.",
+        "enum": [
+          "duplicate",
+          "fraud",
+          "customer_request",
+          "service_outage"
+        ]
+      },
+      "notify_customer": {
+        "type": "boolean",
+        "description": "Optional; defaults to true. When omitted the customer receives the standard refund email.",
+        "default": true
+      },
+      "due_at": {
+        "type": "string",
+        "description": "Optional processing deadline as an ISO 8601 timestamp in UTC; when omitted no deadline is applied."
+      },
+      "attachments": {
+        "type": "array",
+        "description": "Optional evidence files for the refund case; empty array means no evidence.",
+        "items": {
+          "type": "string",
+          "description": "Attachment URI."
+        },
+        "default": []
+      },
+      "dry_run": {
+        "type": "boolean",
+        "description": "When true, validate and return the projected refund without moving money.",
+        "default": false
+      }
+    },
+    "required": [
+      "invoice_id",
+      "amount_cents",
+      "reason_code"
+    ],
+    "additionalProperties": false
+  }
+}

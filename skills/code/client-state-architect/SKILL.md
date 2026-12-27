@@ -7,7 +7,7 @@ metadata:
   spec: "agentskills.io/v1"
   category: "code"
   tags: "state-ownership,async-ordering,optimistic-ui,cache-invalidation,navigation-lifecycle"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
 ---
 
 # Client State Architect

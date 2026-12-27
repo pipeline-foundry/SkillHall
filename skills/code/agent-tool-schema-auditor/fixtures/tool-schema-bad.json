@@ -1,0 +1,39 @@
+{
+  "name": "refund_invoice",
+  "description": "Refunds things.",
+  "parameters": {
+    "properties": {
+      "invoice_id": {
+        "type": "string"
+      },
+      "amount": {
+        "type": "number",
+        "description": "How much to refund."
+      },
+      "retry_limit": {
+        "type": "integer",
+        "description": "Retries."
+      },
+      "scheduled_for": {
+        "type": "string",
+        "description": "When to run."
+      },
+      "attachment": {
+        "type": "array",
+        "description": "Files."
+      },
+      "mode": {
+        "type": "string",
+        "description": "Mode."
+      },
+      "extra": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "invoice_id",
+      "invoice_id",
+      "ghost_field"
+    ]
+  }
+}
