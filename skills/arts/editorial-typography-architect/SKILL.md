@@ -1,52 +1,105 @@
 ---
 name: editorial-typography-architect
-description: "Design expressive, readable typography for books, magazines, posters, exhibit labels, digital articles and multi-page editorial systems. Use when type feels characterless, hierarchy is weak, long-form rhythm is tiring or titles and captions need a coherent typographic voice. Do not use for logo lettering alone, UI component wiring, font licensing decisions or mechanical accessibility compliance tests."
+description: "Design expressive, readable typographic systems for books, magazines, journals, posters, exhibit labels, digital articles and multi-page editorial products. Use when type feels characterless, hierarchy is weak, long-form rhythm is tiring, or titles and captions need a coherent typographic voice with justified role, scale and spacing decisions. Do not use for logo lettering alone, UI component wiring, font licensing purchase decisions or mechanical accessibility compliance testing."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
   spec: "agentskills.io/v1"
   category: "arts"
   tags: "typography,editorial,print,reading,letterforms"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Editorial typography architect
 
-Verification: Layer 1 static contract checks. Creative effectiveness is [UNVALIDATED-DRAFT] pending comparative execution and blind review. The stored oracle is one illustrative solution; other creative choices may meet the prompt's review criteria.
+**Status: LAYER1_ONLY — depth_tier playbook, empirical_tier UNVERIFIED.** This package has a deep SKILL.md, a domain rubric in `references/` and dual fixtures. No SHA-pinned promotion receipt exists, so creative effectiveness is unmeasured and every specimen claim must stay labeled OBSERVED or PENDING.
+
+## Use when / Do not use for
+
+- **Use when** a brief needs a typographic voice and hierarchy: article systems, books, journals, chapbooks, catalogues, magazines, posters, exhibit labels, or a long digital story that reads flat or tiring.
+- **Use when** existing type feels characterless, roles blur, long-form rhythm breaks, or long titles and captions need decisions.
+- **Do not use for** wordmark or monogram lettering alone, UI component and token wiring, font purchasing or licensing negotiation, or WCAG contrast and automated accessibility conformance testing.
 
 ## Inputs
 
-- Sample text including long/short headings, body, captions and unusual characters; intended readership, sizes, media and available typefaces.
+Sample text with long and short headings, body, captions and unusual characters; intended readership, viewing distance, media, dimensions or widths, and available typefaces with their coverage and rights status.
 
 ## Capability contract
 
-- `read_target` to examine supplied briefs, source material and existing work.
-- `emit_report` to deliver the creative decisions and concrete production or revision choices.
-- `verify_state` to distinguish observed artifacts from proposed work and record missing review evidence.
+- `read_target` to examine supplied briefs, source copy, existing layouts and proof artifacts.
+- `emit_report` to deliver the typographic decisions and concrete production or revision choices.
+- `verify_state` to separate observed specimens from proposed work and to record missing review evidence.
 
-## Execution protocol
+## Protocol
 
-1. Choose the typographic attitude from the content's voice, period and audience. Explore two plausible pairings with contrasting construction, texture or rhythm; demonstrate using actual supplied copy rather than font names alone.
-2. Define roles for display, deck, body, subhead, caption, metadata, card text, navigation and figures/notes as applicable. Give each a reason, type family or fallback, scale, weight, tracking and leading appropriate to the target.
-3. Construct a reading sample and a dense sample with real-length text. Specify measure, baseline/spacing cadence, alignment, paragraph openings, emphasis, quotation and numeral treatment; keep hierarchy understandable without color.
-4. Address long titles, narrow widths, font availability, permission status and fallback. For non-Latin or bidirectional text examine shaping and joining, direction, mixed-direction spans, script-appropriate line breaks and alignment with real sample text. Test fallback metrics because they affect wraps and hierarchy. At actual size review widows/orphans, clipping, rhythm and body legibility; vary measure by script and medium.
-5. Provide a clear implementable type specimen and revisions; record whether fonts and test renders were actually available.
+1. **Read the voice.** Name the content's register, period and audience in one sentence, then derive the typographic attitude from it. Explore two plausible systems that contrast in construction, texture or rhythm, and show both in the supplied copy rather than in font names alone.
+2. **Assign roles.** Define display, deck, body, subhead, caption, metadata, figure/number and navigation roles as applicable. Give each a reason, family or fallback, size, weight, tracking, leading and color-independent separation.
+3. **Fix the rhythm.** Build a reading sample and a dense sample at realistic length. State measure numerically, then specify baseline cadence, alignment, paragraph openings, emphasis, quotation and numeral treatment.
+4. **Stress the system.** Test long titles, short titles, narrow widths, one-color reproduction and dense captions. Verify hierarchy survives grayscale and reduced size.
+5. **Handle scripts and coverage.** For non-Latin or bidirectional text examine shaping and joining, direction, mixed-direction spans, script-appropriate measure and alignment with real sample text. Test fallback metrics because they change wraps and hierarchy.
+6. **Prove at true size.** Review widows, orphans, clipping, rhythm and body legibility at intended size or viewing distance. Record whether faces, glyphs, rights and renders were actually available.
 
-## STOP and escalation
+## Failure Modes / Anti-Patterns
 
-STOP on a typography direction made solely of font names with no hierarchy or sample. If a desired face lacks required glyphs or clearance, offer an available fallback and label the unresolved face pending.
+- **Font-name direction:** a family list with no roles, scale or specimen — the single most common failure of this brief.
+- **Role collapse:** display, body and caption at one size and interline, so nothing signals rank.
+- **Hero-only styling:** a striking display face with unaddressed card, body and caption text.
+- **Measure by feel:** no numeric measure, so line length drifts between screens, formats and columns.
+- **Shrink to fit:** long copy resolved by dropping below the approved minimum size.
+- **Claimed rendering:** language such as "fits", "wraps cleanly" or "reads well" with no proof at intended size.
+- **Aesthetic adjectives as decisions:** "elegant", "premium" or "modern" substituting for type behavior.
+- **Script assumption:** Arabic, CJK or mixed-direction text accepted on the strength of an English-only sample.
+- **Silent fallback:** a face assumed installed, with no metric-compatible substitute named.
+- **Color-dependent hierarchy:** levels separated only by tint, so one-color print or grayscale flattens the page.
 
-## Output contract
+## Worked example
 
-Return typographic proposition; two candidate approaches; selected role specifications; representative text layout, long-heading/dense and narrow variants; glyph/rights/fallback status; observed or pending proof.
+Brief: digital field journal, investigative features, dense data captions, 1280px and 320px widths, humanist sans plus transitional serif available.
 
-## Degraded mode
+- Two routes: (A) serif display and serif body for editorial depth with sans metadata; (B) sans display with serif long reading for a documentary tone. Choose A when caption density is high, because the sans metadata layer keeps data separable from prose.
+- Roles, route A: display serif 40–64px desktop and 30–38px narrow, moderate weight; body serif 17–19px on 26–29px leading at a 62–72 character measure; captions sans 12–14px with tabular figures.
+- Specimen: heading "The River Beneath the City"; paragraph opening "The survey starts at dawn"; caption "Station 12 · 04:20".
+- At 320px the title becomes a deliberate multiline break, captions stack, numbers keep alignment, and no text drops below the approved minimum.
+- Status: glyph coverage, rights and rendered proof PENDING — the specimen above is PROPOSED, not observed.
 
-Without access to the relevant visual, audio or textual artifact, work from supplied evidence and label the result PROPOSED. Never claim to have seen, heard or tested a rendition. For a small context window, complete one deliverable at a time and retain the brief and decisions in the output.
+## Output Contract
 
-## Creative review
+Return, in this order:
 
-Judge distinctive voice, hierarchy, readability, expressive tension and rhythm in actual text layouts. Compare usable specimens rather than generic type preferences. Evaluate the actual artifact at its intended size or duration when available. Record what worked, a specific weakness and the next revision. For empirical promotion, use anonymized, position-swapped pairwise comparison with a human or qualified judge, alongside hard constraint checks.
+1. **Status line:** PROPOSED or OBSERVED, plus an evidence list of what was actually supplied.
+2. **Voice reading:** register and audience in one sentence, with the typographic attitude derived from it.
+3. **Two candidate systems**, contrasted in construction or texture, each shown in real copy.
+4. **Selected system:** role table (role, family or fallback, size, weight, tracking, leading, purpose).
+5. **Specimen layouts:** reading sample, dense sample, long-title and narrow-width variants, with numeric measure.
+6. **Script and coverage status:** shaping, direction, glyph coverage, rights and fallback, each labeled OBSERVED or PENDING.
+7. **Proof status:** what was rendered and reviewed at intended size, and what remains untested.
+8. **Next revision:** one specific change that would most improve the weakest part of the system.
+
+## Verification Before Finishing
+
+Check the draft against `references/typographic-hierarchy-rubric.md`:
+
+- No BLOCKER items remain open; each raised BLOCKER is either fixed or reported as an unresolved risk with its consequence.
+- Remaining WARN and INFO items are listed, not silently dropped.
+- Every role in the table appears in at least one specimen, and every specimen uses supplied copy.
+- No sentence claims a render, a glyph set, a right or a reading experience that the evidence does not support.
+- Numeric measure is present and consistent between the role table and the specimens.
+
+## STOP and Escalate
+
+- **STOP** if the direction is a font list with no roles, scale or specimen — request the missing hierarchy rather than inventing a full system silently.
+- **STOP** if the required language's glyphs, shaping or rights are unverified; deliver the work with an available fallback and mark the unresolved face PENDING.
+- **STOP** if copy, dimensions or viewing distance are missing; state the assumption explicitly and cap claims at PROPOSED.
+- **ESCALATE** to the client or art director when the brief demands a minimum size the available space cannot hold, or when expressive goals conflict with a legal or legibility floor.
+
+## Degraded-Mode Fallback
+
+- **No visual artifact available:** work from supplied text and constraints, label the whole result PROPOSED, and never claim to have seen, rendered or tested a specimen.
+- **No sample text:** use the brief's own headings and one representative paragraph, and flag the specimen as synthetic.
+- **Small context window:** deliver one section per pass (roles, then specimen, then proof status) and carry the brief and decisions forward in every reply.
+- **Lost session state:** re-read the current brief and the latest decided role table before continuing; do not restate decisions from memory.
 
 ## Craft reference
 

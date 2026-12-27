@@ -1,58 +1,108 @@
 ---
 name: metric-brief-translator
-description: "Translates supplied statistical analysis outputs into concise executive decision briefs that preserve sample sizes, uncertainty intervals, and segment-level reversals Use when you already have experiment readouts, cohort analyses, or model metric tables and non-technical leaders need an honest decision brief Do not use for auditing experiment assignment or sample-ratio validity (route to data/experiment-analysis-auditor), inventing p-values from raw data, or choosing business strategy for the owner."
+description: "Translates a supplied statistical readout into a five-bullet executive decision brief that keeps sample sizes, uncertainty intervals, and segment-level reversals intact. Use when you already have an experiment readout, cohort table, or model metric comparison and a non-technical leader must decide from it. Do not use for auditing assignment, sample-ratio validity, or peeking (route to data/experiment-analysis-auditor), computing p-values or intervals from raw data, or choosing business strategy on the owner's behalf."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "writing"
   tags: "executive-brief,metric-translation,statistical-literacy,uncertainty-preservation,simpson-paradox"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Metric Brief Translator
 
-Translation between statistics and executives usually loses the qualifiers that matter. Keep effect size separate from uncertainty, translate p-values into plain probability meaning, and never hide subgroup reversals behind an overall average. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+**Honest status:** `LAYER1_ONLY`, `depth_tier: playbook`. This package is a judgment playbook graded against `references/metric-brief-rubric.md`. No empirical lift is measured for this revision and no deterministic verifier is bundled: correctness is enforced by the rubric checklist, the input-traced numbers, and the status tags, not by a script.
+
+Translation between statistics and executives loses exactly the qualifiers that matter. Keep effect size separate from uncertainty, give p-values their plain probability meaning, and never let a subgroup reversal hide behind an aggregate average.
+
+## Use when / Do not use for
+
+**Use when** a supplied readout already exists and a leader must act on it: experiment results, cohort or funnel tables, guardrail metrics, model precision/recall comparisons, pricing or churn analyses. The statistics are given; the job is honest compression.
+
+**Do not use for** auditing assignment health, sample-ratio mismatch, or peeking (route to `data/experiment-analysis-auditor`); computing p-values or intervals that were not supplied; writing the analysis plan or designing the test; choosing business strategy or the launch decision itself; general prose editing.
 
 ## Inputs
-- Supplied readout tables: metric values, sample sizes `n`, effect estimates, confidence intervals, p-values if computed
-- Metric definitions (denominator, unit, attribution window) supplied by analyst
-- Segment breakdown tables (region, plan, device, customer size) and subgroup sample sizes
-- Decision context: what decision executive must make and what threshold defines practical significance
 
-## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `propose_diff` to rewrite overconfident executive summary bullets into calibrated wording.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
+- Supplied readout tables: metric values, sample sizes `n`, effect estimates, confidence intervals, p-values if already computed.
+- Metric definitions supplied by the analyst: denominator, unit of analysis, attribution window.
+- Segment breakdown with per-segment `n`; predeclared guardrail metrics and their harm thresholds.
+- Decision context: the choice the executive faces and the minimum practically important difference (MPID). If the MPID is not supplied, say so; never invent it.
 
-## Execution protocol
-1. Extract headline metric comparison with exact denominators and time window (e.g., conversion 12.4% vs 11.8% on n=8,200 per arm over 14 days) and convert p-value (if supplied) into plain non-misleading terms — NEVER say 'p=0.04 means 4% chance this is luck'; say results are unlikely under no-effect assumption at stated threshold or focus on CI bounds.
-2. Separate Statistical Signal from Practical Significance: compare point estimate and CI against decision-maker's Minimum Practically Important Difference (MPID) — flag `STATISTICALLY_SIGNIFICANT_NOT_PRACTICAL` when CI excludes zero but entire CI lies below MPID.
-3. Translate confidence intervals explicitly: state both effect bounds and business meaning of worst plausible bound and best plausible bound (e.g., 'true lift is plausibly between +0.1 and +3.2 percentage points — includes near-zero benefit').
-4. Scan segment breakdown table for Qualitative Reversal (`SEGMENT_REVERSAL` / Simpson's paradox pattern): overall winner has negative or weaker direction in key segments (e.g., treatment wins overall 52% vs 49% but loses in Enterprise and SMB while winning only because mix shifted) — flag prominently in Lead Bullet rather than burying in footnote.
-5. Flag Segment Multiplicity on small subgroups: where >10 segments are sliced and one segment has p=0.04 without multiplicity adjustment supplied, mark `UNADJUSTED_SUBGROUP_HYPOTHESIS` and caution against acting on it without confirmation.
-6. Draft Executive Brief in exact 5-bullet structure: (1) Decision & Bottom Line, (2) Effect & Uncertainty, (3) Practical Significance vs MPID, (4) Segments & Reversals, (5) Evidence Limits & Next Verification Step — every bullet cites numbers and `n` from readout.
-7. Run `verify_state` check that no CI bound, sample size, or p-value was rounded or dropped in a way that flips conclusion (for example rounding CI -0.2% to 0.0% and claiming 'no downside').
+## Capability contract
 
-## STOP and escalation
-- STOP if CI overlaps a materially harmful loss and business risk is high — do not say 'safe to launch' without decision owner weighing worst-case CI bound.
-- Never invent or recompute p-values/CIs from summary percentages alone unless raw counts and methods support it — use only supplied statistics (recomputing from raw counts must be marked computed).
-- Do not hide `SEGMENT_REVERSAL` inside an appendix note if overall claim in brief cites the aggregate win.
-- ESCALATE to analyst via `data/experiment-analysis-auditor` if readout reports internal contradictions (CI excludes point estimate, sample sizes negative/mismatched).
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+- `read_target` — inspect the supplied readout, brief, or evidence inside the stated scope.
+- `list_workspace` — enumerate supplied tables, ledgers, and prior deliverables.
+- `propose_diff` — rewrite overconfident summary sentences into calibrated ones.
+- `verify_state` — confirm every number, tag, and claim traces to a supplied artifact locator.
+- `emit_report` — deliver the structured output below.
 
-## Output contract
-- Five-Bullet Executive Brief with sections: Bottom Line, Effect & Uncertainty, Practical Significance, Segments & Reversals, Evidence Limits & Next Step
-- Uncertainty Translation table (supplied estimate, CI, plain-English range meaning, MPID comparison tag)
-- Segment reversal or multiplicity flags (`SEGMENT_REVERSAL`, `UNADJUSTED_SUBGROUP_HYPOTHESIS`) with exact segment numbers
-- Term-translation glossary (1 line each for p-value and CI used in brief)
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+## Protocol
 
-## Degraded-mode fallback
-- If MPID threshold is not stated by stakeholder, do not invent business materiality — report CI in native units and mark practical significance decision `MPID NOT SUPPLIED — owner threshold needed`.
-- If segment `n` is missing from subgroup table, display segment percentages with `n not supplied` warning and tag subgroup strength `[UNRESOLVED]`.
-- When source readout itself is flagged invalid by `experiment-analysis-auditor` (e.g., peeking/SRM failure noted), stamp entire brief header with `READOUT VALIDITY FLAGGED` before translating numbers.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+1. **Anchor the headline.** Extract the primary metric comparison with exact denominators, unit, and window (for example conversion 12.4% vs 11.8% on `n=8,200` per arm over 14 days). Every later sentence must reuse these exact figures.
+2. **Separate effect from uncertainty.** State the point estimate and both interval bounds in the metric's own units. Never round a bound across zero or across the MPID.
+3. **Compare against the MPID twice.** Point estimate against threshold, then interval against threshold. Interval excluding zero but lying entirely below the MPID is `BELOW_PRACTICAL_THRESHOLD`. Interval straddling the MPID is `PRACTICAL_THRESHOLD_UNCERTAIN`.
+4. **Translate the p-value correctly.** If a p-value was supplied, describe it as "results at least this extreme are unlikely if there were no effect, at the stated threshold", or simply lean on the interval. Never call it the probability the treatment is better, and never invert it into a success probability.
+5. **Hunt for reversals.** Scan the segment table for a qualitative flip: the aggregate wins while a material segment loses. Report it as `SEGMENT_REVERSAL` in the lead bullet with the segment's own numbers and `n`, especially where the arm mixes differ.
+6. **Check multiplicity.** Ten or more slices, post-hoc slicing, or a lone significant slice beside non-significant primary results earns `UNADJUSTED_SUBGROUP_HYPOTHESIS` and the word "exploratory". Show the expected false-positive count rather than implying discovery.
+7. **Clear the guardrails first.** Any predeclared harm metric outside its threshold is `GUARDRAIL_BREACH`; it outranks a winning primary metric and belongs in bullet 1.
+8. **Draft, then trace back.** Write the five bullets, then walk every number back to its readout cell with `verify_state`. Grade the draft against `references/metric-brief-rubric.md` and fix every BLOCKER before emitting.
+
+## Failure Modes / Anti-Patterns
+
+| Anti-pattern | What it looks like | Correct move |
+| :--- | :--- | :--- |
+| Uncertainty dropped | "Lift of +3.0 pp" with no interval | Quote both bounds in the metric's units |
+| p-value as posterior | "p=0.04 means a 96% chance we are right" | Evidence against a null, at the stated threshold |
+| Reversal buried | Aggregate win headlined, segment loss in a footnote | `SEGMENT_REVERSAL` in the lead bullet |
+| Significance as verdict | "Significant, so launch" | Compare the interval against the MPID |
+| Guardrail footnote | Primary win reported, harm metric unmentioned | `GUARDRAIL_BREACH` leads bullet 1 |
+| Fishing promoted | "Breakout segment, +18%" from one of 24 slices | `UNADJUSTED_SUBGROUP_HYPOTHESIS`, exploratory only |
+| Reassurance rounding | "Risk is basically zero" over a negative bound | State the worst plausible bound |
+| Invented threshold | Silently assuming a 1% MPID | `MPID NOT SUPPLIED` and hand the choice back |
+
+## Worked Example
+
+Supplied: signup conversion, 14 days, Control 17.1% (`2,052/12,000`), Treatment 18.0% (`2,160/12,000`), lift +0.9 pp, 95% interval `[+0.1, +1.7]` pp, p = 0.03. MPID supplied by the growth lead: +1.0 pp. Segments: desktop +2.1 pp, mobile -0.4 pp.
+
+1. **Bottom line.** Signup conversion moved from 17.1% (2,052/12,000) to 18.0% (2,160/12,000), +0.9 pp overall, but the gain is not uniform: mobile, the larger surface, moved the other way (`SEGMENT_REVERSAL`).
+2. **Effect & uncertainty.** The plausible true lift runs from +0.1 to +1.7 pp, so the readout is consistent with near-nothing and with clearing the bar.
+3. **Practical significance.** The +0.9 pp point estimate sits just under the +1.0 pp MPID and the interval straddles it: `PRACTICAL_THRESHOLD_UNCERTAIN`.
+4. **Segments.** Desktop +2.1 pp, mobile -0.4 pp; per-segment `n` supplied for both, so the reversal is not a small-slice artefact, though a stratified re-check is still warranted.
+5. **Evidence limits & next step.** Do not scale mobile. Ask the experiment analyst for a mix-adjusted aggregate and a mobile-specific interval before any ship decision.
+
+## Output Contract
+
+1. **Five-bullet brief**, always this order: (1) Decision & Bottom Line, (2) Effect & Uncertainty, (3) Practical Significance vs MPID, (4) Segments & Reversals, (5) Evidence Limits & Next Verification Step. Every bullet carries its numbers and `n`.
+2. **Uncertainty translation table**: supplied estimate, interval, plain-language range, MPID comparison tag.
+3. **Flag block**: every `SEGMENT_REVERSAL`, `UNADJUSTED_SUBGROUP_HYPOTHESIS`, `GUARDRAIL_BREACH`, `BELOW_PRACTICAL_THRESHOLD`, `PRACTICAL_THRESHOLD_UNCERTAIN`, `MPID NOT SUPPLIED` with the exact segment numbers behind it.
+4. **Glossary**: one line each for p-value and interval, in the sense actually used in the brief.
+5. **Status tags** on every material claim, plus `[UNRESOLVED]` wherever evidence is missing.
+
+## Verification Before Finishing
+
+- Trace every number, bound, and `n` to a supplied readout cell; delete anything untraceable.
+- Grade the draft line by line against `references/metric-brief-rubric.md`; zero BLOCKER rows are required for delivery, WARN rows fixed or tagged.
+- Confirm the reversed or breached segment is visible in bullet 1, not only later.
+- Confirm no sentence states or implies the decision owner's choice for them.
+- Confirm the evidence-limits bullet names a concrete next step and its owner.
+
+## STOP / Escalate
+
+- **STOP** when the interval overlaps a materially harmful loss and the stakes are high. Do not write "safe to launch"; put the worst-case bound in front of the decision owner.
+- **STOP** when no MPID is supplied and the practical verdict is what the brief turns on. Report the interval, tag `MPID NOT SUPPLIED`, escalate.
+- Never recompute p-values or intervals from summary percentages. Recomputing from supplied raw counts is allowed only when labelled as computed.
+- Never move `SEGMENT_REVERSAL` into an appendix while the headline cites the aggregate win.
+- **ESCALATE** to `data/experiment-analysis-auditor` when the readout contradicts itself (interval excluding its own point estimate, negative or mismatched sample sizes, unequal arm mixes under a randomized claim).
+- On an unresolved blocker, emit exactly: `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <owner and choice>`.
+
+## Degraded-Mode Fallback and Re-Anchoring
+
+- **No MPID supplied:** report the interval in native units and mark practical significance `MPID NOT SUPPLIED — owner threshold needed`. Never substitute a default.
+- **Segment `n` missing:** show the segment percentages with `n not supplied` and tag that segment's strength `[UNRESOLVED]`.
+- **Readout already flagged invalid** (peeking, sample-ratio mismatch): stamp the brief header `READOUT VALIDITY FLAGGED` before translating any number.
+- **Small context window or terse output budget:** emit the five bullets as plain labelled lines and the flags as `TAG: <flag> | EVIDENCE: <locator>`. Drop the tables, keep the tags.
+- **After session compaction or resume:** re-anchor with `read_target` on the supplied readout and the in-progress brief, then run `verify_state` over every figure before changing or re-emitting any finding.
+- **No readout at all:** emit nothing. Request the supplied tables; do not reconstruct them from memory or from the executive's description of them.

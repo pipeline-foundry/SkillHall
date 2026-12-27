@@ -1,59 +1,131 @@
 ---
 name: gallery-label-editor
-description: "Edits gallery labels, object captions, and exhibition wall text that stay strictly grounded in supplied object records and separate documented facts from curatorial interpretation Use when you have object metadata records (accession number, date, medium, provenance notes) and curatorial notes and need concise label copy for public display Do not use for writing general technical prose outside object labels (route to writing/technical-prose-editor), writing fiction dialogue (route to writing/fiction-scene-editor), or authenticating artworks."
+description: "Edits and audits museum gallery labels, tombstones, object captions, and exhibition wall text so every date, dimension, medium, and attribution keeps its exact recorded qualifier and every curatorial reading is framed as interpretation. Use when you have object records (accession ID, title, maker attribution, date or date range, medium, dimensions, provenance notes) plus curatorial notes and a hard word budget, and need publishable label copy or a qualifier-fidelity audit of existing labels. Do not use for writing general analytical prose (route to writing/technical-prose-editor), structuring long-form documents (route to writing/technical-document-architect), fiction or dialogue, museum marketing and fundraising copy, exhibition design or wayfinding layout, or authenticating, valuing, or legally clearing artworks."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   spec: "agentskills.io/v1"
   category: "writing"
   tags: "gallery-label,museum-writing,object-record,attribution-hedging,exhibition-text"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "playbook"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Gallery Label Editor
 
-Museum labels fail in two ways: dumping a catalog record or inventing a poetic story the object cannot support. Every date, material, and attribution gets its exact qualifier, and interpretation is framed as reading, not fact. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Labels fail in two opposite directions: the **catalog dump** that recites fields no visitor can use, and the **invented narrative** that supplies a sympathetic story, a rounded dimension, or a confident motive the object record never supports. This skill holds both lines: tombstone facts are copied with their qualifiers intact, missing facts are omitted rather than filled, and every interpretive sentence is framed as a reading of what is visible.
 
-## Inputs
-- Object record fields: accession/catalog ID, title, artist/maker attribution, date or date range, medium/materials, dimensions
-- Curatorial research notes, provenance summary, and exhibition theme statement
-- Label type and hard word budget (tombstone label 40-75 words, short label 100 words, wall text up to 200 words)
-- Target audience reading level and language variant
+**Honest status:** `LAYER1_ONLY`, `depth_tier: playbook`. Static contract review plus a domain rubric in `references/object-label-rubric.md`. No empirical `2×2` measurement of this revision exists, so the tier is `UNVERIFIED`; lint-clean is not evidence of measured effectiveness.
 
-## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `write_artifact` to save formatted label copy ready for typesetter review when requested.
-- - `propose_diff` to emit narrowed rewrites when draft labels overstate attribution or symbolism.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
+## Scope
 
-## Execution protocol
-1. Extract verbatim object facts from the object record into a Tombstone Header: Title (italicized or quoted per house style), Artist/Maker exactly as attributed, Date exactly as stated (keeping `c.`, `ca.`, `late 15th century`, or `?` qualifiers), Medium/Materials, and Accession ID.
-2. Audit attribution strength in source record: if record says `attributed to`, `circle of`, `workshop of`, or `possibly by`, keep that exact qualifier in prose — never shorten `circle of X` to `by X`.
-3. Separate three claim layers in the body: Documented Fact (record field or cited provenance note), Curatorial Interpretation (how visual or thematic reading works — use verbs like 'invites', 'frames', 'echoes' rather than stating historical motive as fact), and Speculation (mark and omit or explicitly hedge as unverified).
-4. Write to the hard word budget inclusive of body words (state word count in header/footer outside label copy or at end); cut art-historical jargon (`painterly verisimilitude`, `dialectic of form`) unless audience brief explicitly requests specialist register.
-5. Check display-first sentences: open body on what a visitor can see or understand now (concrete material behavior, scale, or visual relationship) before historical context, so a 40-second reader gains a complete idea.
-6. Verify every numeric detail in label (year range, dimensions, owner/city, gift year) against object record locators; flag any dimension, donor, or provenance date not in supplied records as [SOURCE-MISSING] and omit rather than invent.
-7. Deliver clean label text plus an editor's note block listing preserved qualifiers, word count, and any source conflicts between curatorial note and object record.
+**Use when:**
+- You are given object records and must produce tombstone plus body copy within a hard word budget (tombstone label 40-75 words, short label ~100 words, wall text up to 200).
+- Existing draft labels must be audited for dropped attribution qualifiers (`circle of`, `attributed to`, `workshop of`, `possibly`, `after`), sharpened circa dates, or invented provenance.
+- Curatorial notes mix documented research with an unconfirmed interpretive hunch and the public text must separate them.
+- Label copy must open on what a visitor can see before historical context, for a stated audience register.
 
-## STOP and escalation
-- STOP before inventing missing dates, birth/death years, dimensions, accession numbers, or provenance anecdotes — omit or tag [SOURCE-MISSING] in editor's notes.
-- STOP if curatorial note asserts symbolism or artist intent with no evidence supplied (for example 'this dog represents marital fidelity' stated flatly) — rewrite as interpretive reading ('has often been read as...') only if supplied notes support that reading, else omit.
-- Never exceed the hard word budget; cut modifiers and secondary anecdotes before dropping the core visual observation.
-- ESCALATE to curator when object record date/attribution conflicts directly with draft text or curatorial note.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+**Do not use for:**
+- General analytical or technical prose editing with no object record attached — route to `writing/technical-prose-editor`.
+- Chapter or section architecture, heading hierarchy, cross-references — route to `writing/technical-document-architect`.
+- Authentication, attribution research, valuation, insurance, or rights/copyright clearance; this skill never certifies an object.
+- Museum marketing, donor appeals, press releases, or fundraising copy.
+- Exhibition design, wayfinding, furniture layout, or typography specification.
 
-## Output contract
-- Final label copy (Tombstone header + body within stated word budget)
-- Word count and label-type compliance note
-- Preserved attribution/date qualifiers list and `[SOURCE-MISSING]` omissions
-- Curator escalation items where record and draft/notes conflict
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+## Capability Contract
 
-## Degraded-mode fallback
-- If object record fields are partially blank (no dimensions, no date), format Tombstone with only populated fields and omit blank lines cleanly rather than printing placeholders inside public copy.
-- For multilingual labels, preserve object title and attribution exactly and flag translated medium terms for native speaker review.
-- If hard word budget is under 35 words, deliver tombstone-plus-one-sentence minimal label and note trade-off.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+Invoke these abstract verbs; map them to the runner's concrete tools.
+
+- `read_target` — read the supplied object record, curatorial notes, draft label, and house style sheet.
+- `list_workspace` — enumerate supplied records when several objects or a CSV batch is in scope.
+- `write_artifact` — save the finished label copy when a file deliverable is requested.
+- `propose_diff` — emit narrowed rewrites for drafts that overstate attribution, date precision, or symbolism.
+- `verify_state` — re-read the saved deliverable against the record before reporting, confirming each claim has a locator.
+- `emit_report` — deliver the structured output defined in the Output Contract.
+
+## Protocol
+
+1. **Build the tombstone first, from the record only.** Title (respect house style for italics or quotes), maker exactly as attributed, date exactly as worded, medium/materials, dimensions, accession ID, and any credit or lender line. Copy strings character-for-character; do not normalise `c.` to `circa` or `late 19th century` to a year.
+2. **Grade the attribution.** Identify whether the record says `by`, `attributed to`, `circle of`, `workshop of`, `school of`, `follower of`, `after`, or `possibly`. That phrase is a scholarly claim boundary; it appears in prose unchanged and is never shortened to `by`.
+3. **Split the claims before writing a sentence.** Sort every candidate statement into (a) documented fact — a record field or a cited note; (b) interpretive reading — how a visible feature works on a viewer, carrying verbs like `invites`, `frames`, `echoes`, `sets up`; (c) speculation — no supplied support, therefore omitted, or hedged only if the notes explicitly present it as a reading.
+4. **Draft the body display-first.** Sentence one names something the visitor can see now: material behaviour, surface, scale, spatial relation, or making trace. Historical context follows. A reader who stops after forty seconds should still have a complete idea.
+5. **Write to the budget, then count.** Count tombstone plus body words against the stated hard cap and state the count outside the public copy. Cut superlatives, duplicated adjectives, and secondary anecdotes before cutting the core observation.
+6. **Sweep every number against a locator.** Each year, dimension, donor name, city, and gift year must trace to a named record field. Anything absent is `[SOURCE-MISSING]` in the editor note and omitted from public text.
+7. **Match register to brief.** Remove jargon such as `painterly verisimilitude` or `dialectic of form` unless the brief asks for specialist language; define a necessary term in line rather than appending a glossary.
+8. **Surface conflicts instead of settling them.** When the draft, the object record, and the curatorial note disagree on a date, a credit line, or a maker, keep the record's wording in the label and escalate the discrepancy.
+9. **Emit label plus editor note.** Label copy is public text; the note is internal and carries preserved qualifiers, word count, omissions, and escalations. Never let markers like `[SOURCE-MISSING]` leak into public copy.
+
+## Failure Modes and Anti-Patterns
+
+Load `references/object-label-rubric.md` for the graded table and full catalogue. The four that most often reach a printer:
+
+- **Qualifier laundering** — `Workshop of X` rendered as `X painted this`. Severity: BLOCKER.
+- **Date or dimension sharpening** — `c. 1780` becoming `1780`, or `H. 34.2 cm` becoming `35 cm tall`. Severity: BLOCKER.
+- **Blank-field inflation** — an empty provenance or dimension field quietly filled with a plausible story or an `approx.` figure. Severity: BLOCKER.
+- **Speculation as fact** — `the flowers represent fertility` stated flatly from a hunch. Severity: BLOCKER.
+
+Recurring anti-patterns: the catalog dump (fields with no entry point), the poem (atmosphere with no anchor), the lecture (framing before the object), the apology (`little is known about...` spending budget on absence), platform adjectives stacked where one observable detail belongs, and placeholder leakage (`TBD`, `XX cm`) surviving into public text.
+
+## Worked Example
+
+Input record: `1998.42`; `Storage Jar`; `Workshop of Miguel Hernández`; `c. 1780`; `Tin-glazed earthenware with cobalt pigment`; `H. 34.2 cm; Diam. 22.0 cm`. Curator note: freehand blue brushwork applied before glaze firing; a hunch that floral sprigs might symbolise spring is explicitly unconfirmed. Draft runs 108 words and says `Miguel Hernández painted this jar in 1780`, `measuring 35 cm tall`, and that the flowers `prove celebrations of fertility`.
+
+Output:
+
+```text
+Storage Jar
+Workshop of Miguel Hernández
+c. 1780
+Tin-glazed earthenware with cobalt pigment
+H. 34.2 cm; Diam. 22.0 cm
+Accession 1998.42
+
+Freehand cobalt sprigs cover the tin-glazed surface, painted before
+firing in loose, uneven rhythms against the pale ground. Their drift
+around the rounded body draws the eye from shoulder to base, framing
+the jar as both a working vessel and a display of hand-painted skill.
+```
+
+Editor note (internal, outside the 66-word budget): restored `Workshop of` because the draft upgraded authorship to `painted by`; restored `c. 1780` because the draft dropped the circa; corrected `35 cm` to the recorded `34.2 cm`; omitted the fertility claim because the note marks it unconfirmed, keeping only a visible-surface reading. All numeric values trace to the record.
+
+## Output Contract
+
+1. **Final label copy** — tombstone block plus body, inside the stated word budget, containing no internal markers.
+2. **Word count and label type** — measured count, the cap it was checked against, and over/under status.
+3. **Preserved qualifier list** — each attribution and date qualifier kept verbatim, with the draft wording it replaced where applicable.
+4. **`[SOURCE-MISSING]` register** — every omitted field (dimensions, provenance, donor, date) named with the reason it was omitted.
+5. **Escalation block** — each record-versus-draft or record-versus-note conflict as `[ESCALATE] REASON: <conflict> | EVIDENCE: <record field or note locator> | REQUIRED_DECISION: <owner and choice>`.
+6. **Claim status tags** — every material sentence marked documented fact, interpretive reading, or `[UNRESOLVED]`.
+7. **Verification line** — the rubric sections checked and their results.
+
+## Verification Before Finishing
+
+Run these against `references/object-label-rubric.md` before reporting:
+
+1. Section 4 checklist items 1-8 each pass; any item not checked is reported as unchecked rather than assumed.
+2. No Section 1 finding at BLOCKER severity remains; every WARN is either fixed or listed with a reason.
+3. Word count recomputed on the final text, not on the draft.
+4. Every tombstone field re-read against the record string, including punctuation of `c.` and `?`.
+5. Editor note states what was omitted and why, so the omission is auditable later.
+6. Public copy contains zero internal markers. If a deterministic word-count or qualifier check is unavailable in the runner, say so and self-count by hand rather than implying a machine check ran.
+
+## STOP and Escalate
+
+- **STOP** before inventing a date, birth or death year, dimension, accession number, donor name, or provenance episode. Omit and register `[SOURCE-MISSING]`.
+- **STOP** if a note asserts artist intent or symbolism with no supplied evidence. Omit it, or hedge only if the note itself frames it as a reading.
+- **STOP** if the hard budget is exceeded after cutting adverbs, superlatives, and secondary anecdotes.
+- **ESCALATE** to the curator when the record's date or attribution contradicts the draft or the curatorial note.
+- **ESCALATE** to the registrar for credit-line, gift-year, ownership, or loan disagreements; label copy follows the record until a registrar decision arrives.
+- **ESCALATE** rather than print when the record itself is internally contradictory.
+- Emit escalations as `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+
+## Degraded-Mode Fallback
+
+- **Partially blank records:** format the tombstone from populated fields only; drop blank lines cleanly and never print placeholders inside public copy.
+- **Budget under 35 words:** deliver tombstone plus one observable sentence and note the trade-off explicitly.
+- **No house style supplied:** follow the record's own casing and state the assumption in the editor note.
+- **Batch of records:** process one object per pass and keep a running qualifier ledger, rather than summarising across objects.
+- **Multilingual labels:** keep object title and attribution untranslated; flag translated medium terms for native-speaker review.
+- **Small or quantised model:** emit the flat lines `FIELD: <name> | SOURCE: <locator> | STATUS: <ok/missing>` instead of tables, then build the label from those lines.
+- **Post-compaction or resumed session:** re-anchor with `read_target` on the object record and the saved label, then confirm with `verify_state` before changing any finding.
