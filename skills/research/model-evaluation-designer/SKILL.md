@@ -65,7 +65,7 @@ Status is Layer 1 playbook. This package is a judgment protocol, not a measureme
 - Unspecified uncertainty: offering "we will see" as the method, which leaves the decision unable to be pre-registered.
 - Silent slice drop: reporting a zero-example slice as passing instead of reporting the denominator.
 
-Severity grading, the full failure-mode catalog, and the sign-off checklist live in references/evaluation-protocol-rubric.md.
+Severity grading, the full failure-mode catalog, and the sign-off checklist live in references/evaluation-protocol-rubric.md
 
 ## Worked Example
 
