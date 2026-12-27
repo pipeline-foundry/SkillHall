@@ -3,16 +3,20 @@ name: transaction-isolation-auditor
 description: "Audits concrete concurrent transaction interleavings against the storage invariants the application depends on, including isolation-level effects, constraints, locks, deadlocks and retry behavior. Use when duplicate writes, lost updates, write skew, phantom reads or retry side effects put a read or write invariant at risk. Do not use for generic database migration planning, query tuning, or API idempotency key design outside storage state."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "data"
   tags: "transaction-isolation,concurrency,data-integrity,deadlock-retry,invariant-audit"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Transaction Isolation Auditor
 
-Prove or refute that concurrent transactions preserve named storage invariants, with concrete interleavings and enforceable constraints. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Prove or refute that concurrent transactions preserve named storage invariants, with concrete interleavings and enforceable constraints.
+
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/audit_transaction_isolation.py`, `references/transaction-isolation-rubric.md`, `fixtures/isolation-audit-good.md`, `fixtures/isolation-audit-bad.md`). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
 ## Inputs
 
@@ -36,6 +40,18 @@ Prove or refute that concurrent transactions preserve named storage invariants, 
 5. Analyze deadlock formation and lock ordering; specify retry scope and ensure retries do not duplicate non-transactional effects or reuse stale reads.
 6. Recommend the smallest fix: constraint, row or predicate lock, atomic update, serializable retry or conflict handling, with tradeoffs.
 7. Define verification: concurrent test schedule, invariant assertion and expected lock or conflict outcomes; mark untested claims as unverified.
+
+## Worked Example
+
+On-call invariant `at least one on-call engineer per shift` under `isolation_level: SERIALIZABLE` with `lock_strategy: predicate lock on shift_id plus unique constraint (shift_id, on_call)`, an anomaly matrix covering lost_update, dirty_read, non_repeatable_read, phantom, and write_skew, `retry_strategy: bounded 3 attempts with exponential backoff and fresh read on SQLSTATE 40001`, `idempotency_guard: unique constraint on (shift_id, effective_at), dedup by request_id`, `side_effects_inside_retry: none (outbox after commit)`, and a T1/T2 schedule with commit order. Every required gate is satisfied, so the audit records PASS.
+
+Fixture check: `python scripts/audit_transaction_isolation.py fixtures/isolation-audit-good.md --format text --dry-run` emits `RESULT: PASS` (exit 0). `python scripts/audit_transaction_isolation.py fixtures/isolation-audit-bad.md --format json` emits `RESULT: FAIL` (exit 1) with `unresolved-placeholder`, `missing-invariant`, `missing-anomaly-matrix`, `missing-lock-strategy`, `false-prevention-claim`, `missing-retry-strategy`, `missing-idempotency-guard`, and `missing-interleaving-schedule` blockers.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_transaction_isolation.py <isolation-audit.md> --format text --dry-run` on the audit artifact and confirm exit code 0 (isolation level, invariant with read/write sets, anomaly matrix, lock or constraint strategy, bounded retry with fresh read, idempotency guard, and concrete interleaving all present; no placeholders).
+- Re-run with `--format json` for machine-readable anomaly and guard findings.
+- Confirm every path cited here exists on disk: `scripts/audit_transaction_isolation.py`, `references/transaction-isolation-rubric.md`, `fixtures/isolation-audit-good.md`, `fixtures/isolation-audit-bad.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
 
 ## STOP and escalation
 

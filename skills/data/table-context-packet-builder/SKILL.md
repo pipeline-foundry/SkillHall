@@ -3,16 +3,20 @@ name: table-context-packet-builder
 description: "Builds token-budgeted context packets from large tables or CSV extracts combining schema, aggregate profiles, and explicitly labeled sample rows so agents never mistake samples for full-table totals Use when a table has thousands or millions of rows and cannot fit into an agent's context window, yet a user needs questions answered accurately about it Do not use for profiling full datasets without context constraints (route to data/tabular-dataset-profiler), executing SQL aggregations on a live warehouse, or cleaning/repairing source data."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
   category: "data"
   tags: "tabular-context,sampling-disclosure,token-budget,data-packet,aggregation-guard"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Table Context Packet Builder
 
-Hand an agent 50 random CSV rows and ask for total revenue, and it will confidently sum 50 rows. Separate Full-Population Aggregates (computed by code, never sampled) from Labeled Sample Rows (for qualitative shape only). Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Hand an agent 50 random CSV rows and ask for total revenue, and it will confidently sum 50 rows. Separate Full-Population Aggregates (computed by code, never sampled) from Labeled Sample Rows (for qualitative shape only).
+
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/audit_table_context_packet.py`, `references/table-context-packet-rubric.md`, `fixtures/context-packet-good.md`, `fixtures/context-packet-bad.md`). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
 ## Inputs
 - Table or CSV file path / extract with column names, row count (exact if computed, else labeled unknown), and file size
@@ -37,6 +41,18 @@ Hand an agent 50 random CSV rows and ask for total revenue, and it will confiden
 5. Apply privacy & safety filter before sample inclusion: drop/hash/mask direct identifier columns per supplied policy, scan for unexpected secrets in free-text columns, and note which columns were excluded from sample display.
 6. Attach Answer Contract rules inside packet footer: (a) For any question about totals, counts, averages, group rankings, or percentages over the full table, answer ONLY from Section 2 Precomputed Aggregates or re-run local aggregation — NEVER sum/average Section 4 sample rows; (b) For qualitative questions about typical formats/values/patterns, cite `[SAMPLED]` tag and sample size; (c) If question asks for a group breakdown not precomputed in Section 2, state `GROUP NOT PRECOMPUTED — run local aggregation script` rather than estimating from sample.
 7. Verify via `verify_state` that aggregate sums in packet equal `run_verifier` script output on the complete file (reconciliation check `sum of group counts == N_total` when groups partition population, flagging null-key group explicitly!).
+
+## Worked Example
+
+Packet metadata: `row_count: 480000`, `null_rate: 0.012`, `source_file: orders_2026Q3.csv`, `sha256: 9f86...`, `extracted_at: 2026-12-27T09:15:00Z`, `schema: ...`, `full_population_aggregates: sum(amount_usd)=12450000.00; count=480000`, `group_count_sum: 480000`, `sample_method: seeded reservoir sample seed=42`, `n_sample: 25`, and `[SAMPLED ROWS — NOT FOR TOTALS OR RANKINGS]` with `[REDACTED]` email cells. Group counts reconcile to `N_total`, the Answer Contract forbids summing sample rows, so the packet passes.
+
+Fixture check: `python scripts/audit_table_context_packet.py fixtures/context-packet-good.md --format text --dry-run` emits `RESULT: PASS` (exit 0). `python scripts/audit_table_context_packet.py fixtures/context-packet-bad.md --format json` emits `RESULT: FAIL` (exit 1) with `unresolved-placeholder`, `missing-schema`, `missing-row-count`, `missing-null-rate`, `missing-source-provenance`, `missing-freshness`, `sample-label-missing`, `unlabeled-head-sample`, `missing-answer-contract`, and `pii-in-sample` blockers.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_table_context_packet.py <packet.md> --format text --dry-run` on the packet and confirm exit code 0 (schema, exact row count, null rate, source provenance/hash, freshness, sample header/method/counts, full-population aggregates, Answer Contract, and redacted sample rows all present).
+- Re-run with `--format json` for machine-readable metadata and sample-labeling findings.
+- Confirm every path cited here exists on disk: `scripts/audit_table_context_packet.py`, `references/table-context-packet-rubric.md`, `fixtures/context-packet-good.md`, `fixtures/context-packet-bad.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
 
 ## STOP and escalation
 - STOP before presenting sample-derived averages or sums as full-table metrics — label sample aggregates if computed for inspection `SAMPLE-ONLY ESTIMATE` with `n_sample` and warning, and require full-table script run for exact values.
