@@ -1,90 +1,127 @@
 ---
 name: programming-best-practices
-description: "Apply disciplined programming best practices when writing, reviewing, or refactoring code. Use for implementation quality: clarity, minimal changes, explicit state and errors, input validation, security, performance awareness, dependency hygiene, and tests. Do not use for prose editing, system architecture ownership decisions, or product prioritisation."
+description: "Apply disciplined programming practice when writing, reviewing, or refactoring code. Covers goal and acceptance criteria, minimal coherent diffs, explicit state and error handling, boundary input validation, fail-closed defaults, resource and dependency hygiene, and deterministic failure-path tests. Use when implementing a small feature, reviewing a patch for defect classes, or auditing a change spec before merge. Do not use for prose or documentation editing, system architecture ownership decisions, product prioritisation, or incident root-cause debugging."
 license: MIT
+compatibility: "Python 3.10+ for the bundled verifier; the review protocol itself is language-agnostic."
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
   spec: "agentskills.io/v1"
-  category: "code"
-  tags: "programming,implementation,quality,testing,review,refactoring"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
-# programming-best-practices
+# Programming Best Practices
 
-Write and review code that is correct, readable, minimal, testable, and safe to change. Prefer proven local conventions over new abstractions. Never invent requirements or silently widen scope.
+Honest status: Layer-1 static contract with verifier-backed depth. `scripts/audit_change_spec.py` checks a change spec for concrete blocking defect classes, `references/programming-change-rubric.md` carries the domain rubric, and `fixtures/` holds paired good/bad specs plus oracle suites. Empirical lift over an unaided reviewer is unmeasured.
 
-## Inputs Expected
+Review or produce code changes that are correct, readable, minimal, and safe to revert. Prefer the existing repository conventions over new abstractions. Never invent requirements, and never widen scope silently.
 
-- The code under change or review, its callers, and the surrounding module contract.
-- Project conventions: language, style, dependency policy, commands, tests, and build gates.
-- Runtime constraints: failure modes, compatibility requirements, data/security boundaries.
-- Acceptance criteria or the concrete bug/requirement being addressed.
+## Use When
+
+- Implementing a small, well-bounded feature or bug fix, with the acceptance criteria stated before editing.
+- Reviewing a patch or pull request for defect classes: silent error swallowing, fail-open defaults, unvalidated external input, unbounded resource use, missing failure-path tests.
+- Auditing a change spec, refactoring plan, or review comment set before merge.
+- Deciding whether a change is small enough to ship as one reversible step.
+
+## Do Not Use For
+
+- Copy-editing prose, README wording, or documentation tone; use an editorial skill.
+- Deciding which team owns a module or how packages should be decomposed; use an architecture skill.
+- Ranking features, sprints, or roadmap items.
+- Reproducing and root-causing an unknown crash; use a debugging skill first, then return here for the fix.
+- Rewriting an entire codebase or performing unprompted multi-file restructuring.
 
 ## Abstract Capability Contract
 
-- `read_target`: read the smallest relevant code, callers, and tests.
-- `search_corpus`: locate call sites, duplicate logic, existing helpers, and conventions before editing.
-- `propose_diff`: emit the smallest coherent change that satisfies the requirement.
-- `run_verifier`: run the narrowest meaningful checks, then broader checks when risk warrants.
-- `verify_state`: confirm behavior, invariants, error paths, and backward compatibility.
-- `emit_report`: summarize changes, verification evidence, and any unresolved risk.
+- `read_target`: read the smallest relevant code, its callers, and its tests.
+- `search_corpus`: find call sites, duplicate logic, and existing helpers before writing new ones.
+- `propose_diff`: emit the smallest coherent change that satisfies the stated acceptance criteria.
+- `run_verifier`: execute the narrowest meaningful checks, then broader checks when risk warrants.
+- `verify_state`: confirm behaviour, invariants, error paths, and backward compatibility.
+- `emit_report`: deliver the change spec with evidence and any unresolved risk.
 
-## Execution Protocol
+## Protocol
 
-1. Restate the concrete goal and acceptance criteria; identify non-goals.
-2. Read the target and all affected callers before editing; search for existing implementations/helpers.
-3. Prefer the smallest change that fits existing structure; avoid unrelated cleanup and speculative abstraction.
-4. Make state ownership and mutation boundaries explicit; keep shared state minimal and bounded.
-5. Validate all external inputs at boundaries; fail closed on invalid/ambiguous data.
-6. Handle errors explicitly: no silent swallowing, no fail-open defaults, include actionable context in logs/errors.
-7. Preserve security and resource limits: no secrets in logs/source, bounded queues/memory, no unsafe dynamic execution.
-8. Avoid unnecessary allocations, I/O, locks, or repeated work on hot paths; measure before optimizing.
-9. Keep dependencies minimal; do not add a library for logic the standard library/existing code already covers.
-10. Add or update tests for the public behavior and failure paths; keep tests deterministic and isolated.
-11. Run the targeted verifier, then relevant broader tests; report exact commands and outcomes.
-12. Keep changes reversible; record backups/commits where appropriate and never reset unrelated work.
+1. Restate the requirement and its acceptance criteria as pass/fail statements; name the non-goals.
+2. Read the target function, its direct callers, and the tests that already cover it. Search for an existing helper before adding one.
+3. Choose the smallest coherent change; defer unrelated cleanup to a separate change and say so explicitly.
+4. Make state ownership explicit: name who mutates shared state, and keep shared mutable state bounded and minimal.
+5. Validate every external input at the boundary where it enters; on invalid data, refuse the work rather than substituting a default.
+6. Handle errors explicitly: catch narrowly, re-raise with the offending value and location, or convert to a documented outcome. Never discard a failure silently.
+7. Keep credentials out of source and logs; no dynamic execution of input; bound queues, buffers, and retries.
+8. Measure before optimizing; remove repeated work only where the hot path is demonstrated, not assumed.
+9. Do not add a dependency for logic the standard library or existing code already covers.
+10. Add tests for the success path and every new failure path; keep them deterministic and free of network or clock dependence.
+11. Run the targeted check, then the broader suite; record the exact command and observed result for each.
+12. Keep the change reversible; never reset or discard unrelated work in the tree.
+13. Write the change spec in the Output Contract shape, then run the verifier on it.
 
-## STOP and Escalation Rules
+## Failure Modes and Anti-Patterns
 
-- `STOP` if the requirement or acceptance criteria are ambiguous in a way that changes behavior.
-- `STOP` if the change would cross an ownership boundary, require secrets, or touch live/irreversible data without explicit authorization.
-- `ESCALATE` if conventions conflict, existing tests contradict the requested behavior, or a dependency upgrade is unavoidable.
-- Escalation payload:
-  `[ESCALATE] REASON: <text> | BLOCKED_STEP: <n> | EVIDENCE: <refs> | REQUIRED_DECISION: <text>`
-- Never invent APIs, behavior, or test results not supported by the provided material.
+- Silent swallow: an exception handler that drops the failure without a log or a returned error. Blocking defect.
+- Fail-open default: corrupted input coerced to `0`, `[]`, `{}`, or `None` so the batch reports success with wrong data. Blocking defect.
+- Missing boundary validation: malformed payloads surfacing as `KeyError` or type errors far from the entry point.
+- Unverifiable claim: "tests pass" with no command, no runner, and no counts.
+- Diff sprawl: a one-line fix wrapped in a rename of many files, making review and revert unsafe.
+- Speculative abstraction: a new interface introduced for a single caller with no second use case.
+- Premature optimization: restructuring a hot path on intuition, without a measurement.
+- Placeholder leakage: `TBD`, `TODO`, `FIXME`, `XXX`, or `PLACEHOLDER` left in a spec presented for approval.
+
+## Worked Example
+
+Request: "Our payout parser drops bad records silently and returns zero amounts."
+
+Spec excerpt: Goal - reject malformed external payload records and make each rejection visible to the caller. Acceptance criteria - a record missing a required key is rejected with the key name; a negative amount is rejected with no substituted value; a non-mapping record is rejected before field access; valid batches parse unchanged. Change summary - two files changed, boundary validation tightened in the parser and three rejection tests added, both risk low; non-goals stated as the upstream API and the storage layer. Error handling - the narrow exception is re-raised with the offending key and record index; no default coercion. Verification - `python -m pytest test_billing_batch.py -q` reports six passing tests, and the verifier run against the spec returns `RESULT: PASS`. Unresolved - none; all three callers propagate exceptions to the batch runner.
+
+Fixture check: `fixtures/change-spec-good.md` returns `RESULT: PASS` with exit code 0. `fixtures/change-spec-bad.md` returns `RESULT: FAIL`, exit code 1, reporting unresolved placeholders, a swallowed exception, a fail-open default, dynamic execution, and an unbacked "tests pass" claim.
 
 ## Output Contract
 
 ```markdown
 ## Programming review - <target>
 
-### 1. Goal and constraints
-- requirement, non-goals, compatibility constraints
+### 1. Goal and acceptance criteria
+- requirement, pass/fail criteria, non-goals, compatibility constraints
 
 ### 2. Change summary
 | File | Change | Reason | Risk |
 
-### 3. Defects / risks found
+### 3. Defects and risks
 | Severity | Location | Issue | Why it matters | Fix |
 
 ### 4. Verification
-- commands run, outcomes, gaps
+- exact command, observed result, and any labeled unrun check
 
 ### 5. Unresolved
-- [UNCERTAIN] items needing the author's ruling
+- items needing the author's ruling, each with an owner
 ```
 
-Severity tags: `[CRITICAL]` correctness/security/data-loss risk, `[LOGIC]` weakens maintainability or behavior, `[UNCERTAIN]` needs a ruling.
+Severity tags: `[CRITICAL]` correctness, security, or data-loss risk; `[LOGIC]` weakens behaviour or maintainability; `[UNCERTAIN]` needs a ruling. Every unrun check carries the unverified label and its reason.
 
-## Degraded-Mode Fallbacks
+## Verification Before Finishing
 
-- If tables fail, emit plain tagged lines:
-  `DEFECT: <severity> | TARGET: <name> | DETAIL: <text>`
-- If the target is too large, review one function/class per pass and merge findings.
-- If verifiers cannot run, emit `[UNVERIFIED] <check> — <reason>` for every unrun check.
-- If existing conventions are unclear, state the assumption explicitly and mark `[UNCERTAIN]`.
+- Run `python scripts/audit_change_spec.py <spec.md> --format text --dry-run` and confirm exit code 0 with `RESULT: PASS`; a blocker means the change is not ready to hand off.
+- Re-run with `--format json` when the result is consumed by a pipeline, and read `blocker_count` rather than the prose.
+- Confirm every path cited here exists: `scripts/audit_change_spec.py`, `references/programming-change-rubric.md`, `fixtures/change-spec-good.md`, `fixtures/change-spec-bad.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
+- Confirm the spec states at least one executed command per claimed verification, and that unrun checks are labeled rather than described as passing.
 
-## Promotion Gate
+## Stop and Escalate
 
-Status is `[UNVALIDATED-DRAFT]` until a no-skill baseline shows positive lift and the Gate 7 matrix passes.
+STOP if the requirement or acceptance criteria are ambiguous in a way that changes observable behaviour; ask for the ruling instead of choosing silently.
+
+STOP if the change requires secrets, touches live or irreversible data, or crosses a module ownership boundary without explicit written authorization.
+
+ESCALATE when repository conventions conflict with the requested behaviour, when existing tests contradict it, when a dependency upgrade is unavoidable, or when a shared public contract must change.
+
+```text
+[ESCALATE] REASON: <text> | BLOCKED_STEP: <n> | EVIDENCE: <refs> | REQUIRED_DECISION: <text>
+```
+
+## Degraded-Mode Fallback
+
+- If no test runner is available, label every unrun check with the unverified marker and state what would be verified once it exists; never describe an unrun check as passing.
+- If the verifier cannot run, fall back to reading `references/programming-change-rubric.md` section by section and report which rubric line each finding maps to.
+- If the target is too large for one pass, review one function per pass and merge findings into a single spec.
+- If repository conventions are unclear, state the assumption explicitly, tag it as uncertain, and continue.
+- After lost session context, re-read the change spec and the decisions already recorded before continuing.

@@ -7,7 +7,7 @@ metadata:
   spec: "agentskills.io/v1"
   category: "code"
   tags: "event-contracts,schema-evolution,consumer-compatibility,ordering,replay-safety"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
 ---
 
 # Event Contract Auditor

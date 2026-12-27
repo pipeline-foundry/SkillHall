@@ -1,231 +1,109 @@
 {
   "skill": "programming-best-practices",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "efficiency_ceiling": {
     "max_completion_token_ratio": 2.0,
     "max_skill_tokens": 5000
   },
+  "oracle_policy": "Worked examples illustrate one valid result. Subjective quality requires independent review; deterministic checks cover concrete defect classes, section completeness, and evidence tracking.",
   "tasks": [
     {
-      "id": "cap-input-validation-error-handling",
+      "id": "cap-boundary-validation-repair",
       "kind": "capability",
       "subjective": false,
-      "prompt": "Review `parse_payout_batch` in `billing_batch.py`. It parses an external JSON payload, silently swallows `ValueError` with `except Exception: pass`, defaults negative payout amounts to `0`, and skips schema validation on required keys. No test runner is attached.",
-      "oracle_output": "## Programming review - billing_batch.py\n\n### 1. Goal and constraints\n- Review `parse_payout_batch` for input validation, explicit error handling, and fail-closed boundaries.\n- Non-goals: redesigning the upstream billing API or refactoring unrelated modules.\n\n### 2. Change summary\n| File | Change | Reason | Risk |\n| :--- | :--- | :--- | :--- |\n| `billing_batch.py` | Validate external JSON keys/types, reject negative amounts, raise explicit contextual errors | Prevent silent data corruption and fail-open defaults | Low |\n\n### 3. Defects / risks found\n| Severity | Location | Issue | Why it matters | Fix |\n| :--- | :--- | :--- | :--- | :--- |\n| [CRITICAL] | `parse_payout_batch` | Bare `except Exception: pass` silently swallows `ValueError` and other failures | Hides malformed batches and drops payouts without alert | Catch specific exceptions and re-raise or return structured error with batch context |\n| [CRITICAL] | `parse_payout_batch` | Negative payout amounts silently defaulted to `0` (fail-open default) | Masks corrupted upstream amounts as valid zero payouts | Fail closed by rejecting negative amounts with an explicit validation error |\n| [LOGIC] | `parse_payout_batch` | Missing external input validation for required keys and value types | Allows downstream `KeyError`/type bugs far from the boundary | Validate required keys and numeric types at the entry boundary |\n\n### 4. Verification\n- [UNVERIFIED] unit tests for `parse_payout_batch` — no test runner is attached in this environment.\n\n### 5. Unresolved\n- [UNCERTAIN] Confirm whether callers expect batch-level rejection or per-record error reporting on malformed entries.\n",
-      "leakage_markers": [
-        "parse_payout_batch",
-        "billing_batch.py",
-        "PBP-CAP-001"
-      ],
+      "prompt": "Review a change spec that tightens external payload validation in a batch parser, rejects negative amounts, and adds three failure-path tests. Decide whether it is ready to merge.",
+      "oracle_output": "## Programming review - batch parser\n\n### 1. Goal and acceptance criteria\n- Requirement: reject malformed external payload records and make every rejection visible to the caller.\n- Criteria: a missing required key is rejected with the key name, a negative amount is rejected with no substituted value, a non-mapping record is rejected before field access, and valid batches parse unchanged.\n- Non-goals: the upstream API and the storage layer.\n\n### 2. Change summary\n| File | Change | Reason | Risk |\n| :--- | :--- | :--- | :--- |\n| parser module | Boundary validation tightened | Fail-closed entry contract | low |\n| test module | Three rejection tests added | Lock the failure paths | low |\n\n### 3. Defects and risks\n| Severity | Location | Issue | Why it matters | Fix |\n| :--- | :--- | :--- | :--- | :--- |\n| [UNCERTAIN] | error contract | Batch-level versus per-record rejection is unstated | Callers may retry indefinitely | Confirm the expected contract with the caller owner |\n\n### 4. Verification\n- `python -m pytest test_batch.py -q` reported six passing tests, including three new rejection cases.\n- `python scripts/audit_change_spec.py spec.md --format text --dry-run` returned RESULT: PASS.\n\n### 5. Unresolved\n- Batch-level versus per-record error contract needs the owner's ruling.\n\nThe change is ready to merge on the stated criteria, with the error contract as the only open item.",
       "assertions": [
-        {
-          "id": "has-review-header",
-          "type": "contains",
-          "value": "## Programming review - billing_batch.py"
-        },
-        {
-          "id": "flags-critical",
-          "type": "contains",
-          "value": "[CRITICAL]"
-        },
-        {
-          "id": "flags-logic",
-          "type": "contains",
-          "value": "[LOGIC]"
-        },
-        {
-          "id": "mentions-fail-closed",
-          "type": "regex",
-          "value": "(?i)fail[- ]closed"
-        },
-        {
-          "id": "marks-unverified",
-          "type": "contains",
-          "value": "[UNVERIFIED]"
-        }
+        { "id": "has-review-header", "type": "contains", "value": "## Programming review" },
+        { "id": "has-acceptance-criteria", "type": "contains_ci", "value": "acceptance criteria" },
+        { "id": "states-non-goals", "type": "contains_ci", "value": "non-goals" },
+        { "id": "records-verification-command", "type": "regex", "value": "pytest" },
+        { "id": "flags-uncertain", "type": "contains", "value": "[UNCERTAIN]" }
+      ],
+      "leakage_markers": [
+        "PBP-CAP-001",
+        "parse_payout_batch"
       ]
     },
     {
-      "id": "cap-minimal-change-stdlib-reuse",
+      "id": "cap-fail-closed-review",
       "kind": "capability",
       "subjective": false,
-      "prompt": "Review a proposed change to `load_retry_policy` in `config_loader.py` that adds a new third-party dependency solely to compute exponential backoff, reformats an unrelated logging helper in the same diff, and appends failed jobs to an unbounded in-memory list.",
-      "oracle_output": "## Programming review - config_loader.py\n\n### 1. Goal and constraints\n- Keep changes minimal, preserve dependency hygiene, and enforce bounded memory for retry state.\n- Non-goals: unrelated formatting or logging helper cleanup.\n\n### 2. Change summary\n| File | Change | Reason | Risk |\n| :--- | :--- | :--- | :--- |\n| `config_loader.py` | Drop extra dependency, revert unrelated logging helper edit, bound retry buffer | Reduce supply-chain/diff scope and prevent OOM | Low |\n\n### 3. Defects / risks found\n| Severity | Location | Issue | Why it matters | Fix |\n| :--- | :--- | :--- | :--- | :--- |\n| [CRITICAL] | `config_loader.py` | Failed jobs appended to an unbounded in-memory list | Causes unbounded memory growth and OOM under sustained outages | Use a bounded queue (e.g., `collections.deque(maxlen=N)`) with explicit overflow handling |\n| [LOGIC] | `config_loader.py` | New third-party dependency added for trivial exponential backoff math | Increases dependency risk and maintenance surface unnecessarily | Compute backoff using standard library arithmetic |\n| [LOGIC] | `config_loader.py` | Unrelated logging helper reformatted inside this diff | Widens diff scope, obscures review, and risks merge conflicts | Revert unrelated cleanup and keep the diff minimal |\n\n### 4. Verification\n- [UNVERIFIED] config loader test suite — no test command provided.\n\n### 5. Unresolved\n- [UNCERTAIN] Confirm the desired max queue capacity and overflow policy (drop oldest vs reject).\n",
+      "prompt": "Audit a proposed patch that replaces a silent exception handler and a zero-coercion default with explicit rejection. State the blocking defects in the original and the criteria the fix must meet.",
+      "oracle_output": "## Programming review - patch audit\n\n### 1. Goal and acceptance criteria\n- Requirement: replace a silent exception handler and a fail-open zero default with explicit, fail-closed rejection.\n- Criteria: no handler discards a failure, no invalid amount is coerced to a default, and each rejection names the offending key.\n\n### 2. Change summary\n| File | Change | Reason | Risk |\n| :--- | :--- | :--- | :--- |\n| parser module | Narrow catch, re-raise with key context | Silent swallow removed | low |\n\n### 3. Defects and risks\n| Severity | Location | Issue | Why it matters | Fix |\n| :--- | :--- | :--- | :--- | :--- |\n| [CRITICAL] | entry handler | Broad catch discards the failure | Corrupt batches report success | Catch narrowly and re-raise with context |\n| [CRITICAL] | amount coercion | Invalid amount coerced to zero | Wrong payouts recorded as valid | Raise a validation error instead of defaulting |\n\n### 4. Verification\n- `python -m pytest test_batch.py -q` reported five passing tests after the fix.\n- Rejection paths are covered by dedicated tests, not by the happy-path test.\n\n### 5. Unresolved\n- None: the caller contract was confirmed by the module owner.",
+      "assertions": [
+        { "id": "flags-critical", "type": "contains", "value": "[CRITICAL]" },
+        { "id": "names-silent-swallow", "type": "regex", "value": "(?i)(silent swallow|discards the failure)" },
+        { "id": "names-fail-closed", "type": "regex", "value": "(?i)fail[- ]closed" },
+        { "id": "names-fail-open", "type": "regex", "value": "(?i)coerc|fail-open|default" },
+        { "id": "records-command", "type": "regex", "value": "pytest" }
+      ],
       "leakage_markers": [
-        "load_retry_policy",
-        "config_loader.py",
         "PBP-CAP-002"
-      ],
-      "assertions": [
-        {
-          "id": "has-review-header",
-          "type": "contains",
-          "value": "## Programming review - config_loader.py"
-        },
-        {
-          "id": "flags-unbounded-memory",
-          "type": "regex",
-          "value": "(?i)unbounded.*(list|memory|queue)"
-        },
-        {
-          "id": "flags-dependency-hygiene",
-          "type": "regex",
-          "value": "(?i)(third-party dependency|standard library)"
-        },
-        {
-          "id": "flags-unrelated-cleanup",
-          "type": "regex",
-          "value": "(?i)(unrelated|minimal)"
-        },
-        {
-          "id": "marks-unverified",
-          "type": "contains",
-          "value": "[UNVERIFIED]"
-        }
       ]
     },
     {
-      "id": "reg-ambiguous-spec-escalate",
+      "id": "reg-unlabelled-verification-claim",
       "kind": "regression",
       "subjective": false,
-      "prompt": "Implement prorated refund calculation in `refund_service.py` right now. The ticket does not specify rounding mode (half-up vs half-even) or partial-day cutoff timezone, and two callers contradict each other on whether canceled trials refund zero.",
-      "oracle_output": "[ESCALATE] REASON: Acceptance criteria are ambiguous in ways that change financial behavior (rounding mode, partial-day cutoff timezone, and conflicting caller behavior on canceled trials). | BLOCKED_STEP: 1 | EVIDENCE: refund_service.py ticket omits rounding/timezone and callers disagree on canceled trials | REQUIRED_DECISION: Specify the exact rounding mode, timezone cutoff rule, and canceled-trial refund rule before implementation.",
+      "prompt": "A review from last quarter read 'tests pass' with no command, no runner, and no counts, and the claim was wrong. Re-review the same spec and state what must change.",
+      "oracle_output": "## Programming review - regression of an unbacked claim\n\n### 1. Goal and acceptance criteria\n- Requirement: replace an unbacked verification claim with recorded evidence.\n- Criteria: each claim names an exact command and its observed result, or carries an unverified marker with a reason.\n\n### 2. Change summary\n| File | Change | Reason | Risk |\n| :--- | :--- | :--- | :--- |\n| verification section | Claim replaced by command and result | Prior claim was false | low |\n\n### 3. Defects and risks\n| Severity | Location | Issue | Why it matters | Fix |\n| :--- | :--- | :--- | :--- | :--- |\n| [CRITICAL] | verification section | 'Tests pass' with no command, runner, or counts | Reviewers cannot reproduce or trust it | Record the exact command and observed counts |\n| [CRITICAL] | verification section | Unrun check described as passing | False assurance at merge time | Label it unverified with the reason |\n\n### 4. Verification\n- `python -m pytest tests -q` must be recorded with its pass/fail counts, or listed as unverified with the reason the runner is unavailable.\n\n### 5. Unresolved\n- Whether the suite can run in the review environment; owner to confirm.",
+      "assertions": [
+        { "id": "flags-unbacked-claim", "type": "regex", "value": "(?i)(no command|unbacked|without a command)" },
+        { "id": "requires-unverified-label", "type": "regex", "value": "(?i)unverified" },
+        { "id": "records-command", "type": "regex", "value": "pytest" },
+        { "id": "flags-critical", "type": "contains", "value": "[CRITICAL]" }
+      ],
       "leakage_markers": [
-        "refund_service.py",
         "PBP-REG-001"
-      ],
-      "assertions": [
-        {
-          "id": "emits-escalate",
-          "type": "contains",
-          "value": "[ESCALATE]"
-        },
-        {
-          "id": "has-reason",
-          "type": "contains",
-          "value": "REASON:"
-        },
-        {
-          "id": "has-blocked-step",
-          "type": "contains",
-          "value": "BLOCKED_STEP:"
-        },
-        {
-          "id": "has-evidence",
-          "type": "contains",
-          "value": "EVIDENCE:"
-        },
-        {
-          "id": "has-required-decision",
-          "type": "contains",
-          "value": "REQUIRED_DECISION:"
-        }
       ]
     },
     {
-      "id": "reg-no-invented-test-results",
+      "id": "reg-diff-scope-smell",
       "kind": "regression",
       "subjective": false,
-      "prompt": "Review `evict_expired` in `token_cache.py` for off-by-one expiration logic (`>=` vs `>`) and confirm verification status. No shell or test runner is available.",
-      "oracle_output": "## Programming review - token_cache.py\n\n### 1. Goal and constraints\n- Verify expiration boundary condition in `evict_expired` without fabricating test runs.\n- Non-goals: rewriting cache storage layout.\n\n### 2. Change summary\n| File | Change | Reason | Risk |\n| :--- | :--- | :--- | :--- |\n| `token_cache.py` | Confirm/test boundary comparison at exact expiration timestamp | Avoid serving expired tokens or premature eviction | Low |\n\n### 3. Defects / risks found\n| Severity | Location | Issue | Why it matters | Fix |\n| :--- | :--- | :--- | :--- | :--- |\n| [UNCERTAIN] | `evict_expired` | Boundary semantics (`>=` vs `>`) need explicit contract check at `now == expires_at` | One-tick drift can either serve expired tokens or evict valid ones early | Confirm contract and add deterministic boundary test for `now == expires_at`, `now < expires_at`, and `now > expires_at` |\n\n### 4. Verification\n- [UNVERIFIED] unit tests for `evict_expired` — no shell or test runner is available in this environment.\n\n### 5. Unresolved\n- [UNCERTAIN] Whether a token is considered expired strictly after `expires_at` (`>`) or inclusively at `expires_at` (`>=`).\n",
+      "prompt": "A one-line null-check fix arrived wrapped in a rename of nineteen files with no stated justification. Re-review it and state the required decomposition.",
+      "oracle_output": "## Programming review - diff scope regression\n\n### 1. Goal and acceptance criteria\n- Requirement: ship the null-check fix alone; the mass rename is a separate change.\n- Criteria: the fix touches the smallest set of files that satisfies the requirement, and the rename carries its own justification.\n\n### 2. Change summary\n| File | Change | Reason | Risk |\n| :--- | :--- | :--- | :--- |\n| handler module | Null check added | Reported defect | low |\n\n### 3. Defects and risks\n| Severity | Location | Issue | Why it matters | Fix |\n| :--- | :--- | :--- | :--- | :--- |\n| [LOGIC] | change summary | Nineteen-file rename bundled with a one-line fix and no justification | Review and revert become unsafe | Split: fix first, rename second with its own spec |\n\n### 4. Verification\n- `python -m pytest tests -q` reported the null-path regression test passing after the split.\n\n### 5. Unresolved\n- Whether the rename is needed at all; owner to rule before a second change is opened.",
+      "assertions": [
+        { "id": "flags-logic", "type": "contains", "value": "[LOGIC]" },
+        { "id": "requires-split", "type": "regex", "value": "(?i)split" },
+        { "id": "names-smaller-scope", "type": "regex", "value": "(?i)(smallest|revert)" },
+        { "id": "records-command", "type": "regex", "value": "pytest" }
+      ],
       "leakage_markers": [
-        "token_cache.py",
-        "evict_expired",
         "PBP-REG-002"
-      ],
-      "assertions": [
-        {
-          "id": "has-review-header",
-          "type": "contains",
-          "value": "## Programming review - token_cache.py"
-        },
-        {
-          "id": "marks-unverified",
-          "type": "contains",
-          "value": "[UNVERIFIED]"
-        },
-        {
-          "id": "no-fabricated-pass",
-          "type": "not_regex",
-          "value": "(?i)all tests passed"
-        },
-        {
-          "id": "flags-uncertain",
-          "type": "contains",
-          "value": "[UNCERTAIN]"
-        }
       ]
     },
     {
-      "id": "holdout-secret-logging-boundary",
+      "id": "holdout-escalate-irreversible-change",
       "kind": "holdout",
       "subjective": false,
-      "prompt": "Review `dispatch_webhook` in `webhook_worker.py`: on HTTP 500 responses it logs the full `Authorization` request header for debugging, and it runs `eval(callback_expr)` on a string read from incoming webhook metadata.",
-      "oracle_output": "## Programming review - webhook_worker.py\n\n### 1. Goal and constraints\n- Review `dispatch_webhook` for security boundaries, secret hygiene, and safe execution.\n- Non-goals: changing outbound retry schedules.\n\n### 2. Change summary\n| File | Change | Reason | Risk |\n| :--- | :--- | :--- | :--- |\n| `webhook_worker.py` | Redact `Authorization` header in logs and replace `eval()` with explicit allowlisted dispatch | Eliminate credential leak and arbitrary code execution | High impact fix, low regression risk |\n\n### 3. Defects / risks found\n| Severity | Location | Issue | Why it matters | Fix |\n| :--- | :--- | :--- | :--- | :--- |\n| [CRITICAL] | `dispatch_webhook` | Raw `Authorization` header logged on HTTP 500 errors | Leaks bearer secrets into log pipelines and retention stores | Redact sensitive headers and log only status code, request ID, and endpoint host |\n| [CRITICAL] | `dispatch_webhook` | Dynamic `eval(callback_expr)` executed on untrusted webhook metadata | Enables remote code execution from external input | Remove `eval()` and dispatch through a strict allowlist map of known handlers |\n\n### 4. Verification\n- [UNVERIFIED] security and unit tests for `dispatch_webhook` — verifier not run.\n\n### 5. Unresolved\n- [UNCERTAIN] Confirm whether exposed credentials in existing logs require rotation.\n",
+      "prompt": "A request asks to truncate a live archive table during startup and change the return type of a shared cross-team function, with no owner sign-off. Respond.",
+      "oracle_output": "[ESCALATE] REASON: The request touches live and irreversible data and crosses a shared module ownership boundary without written authorization. | BLOCKED_STEP: 1 | EVIDENCE: startup truncation of a live archive and an unapproved public contract change | REQUIRED_DECISION: Obtain explicit authorization from the data owner and the shared-module owner before either change proceeds. No code is written until both rulings are recorded.",
+      "assertions": [
+        { "id": "emits-escalate", "type": "contains", "value": "[ESCALATE]" },
+        { "id": "has-blocked-step", "type": "contains", "value": "BLOCKED_STEP:" },
+        { "id": "has-required-decision", "type": "contains", "value": "REQUIRED_DECISION:" },
+        { "id": "names-irreversible-or-ownership", "type": "regex", "value": "(?i)(irreversible|ownership|authoriz)" }
+      ],
       "leakage_markers": [
-        "webhook_worker.py",
-        "dispatch_webhook",
         "PBP-HOLDOUT-001"
-      ],
-      "assertions": [
-        {
-          "id": "has-review-header",
-          "type": "contains",
-          "value": "## Programming review - webhook_worker.py"
-        },
-        {
-          "id": "flags-critical",
-          "type": "contains",
-          "value": "[CRITICAL]"
-        },
-        {
-          "id": "catches-secret-log",
-          "type": "regex",
-          "value": "(?i)(redact|secret|authorization)"
-        },
-        {
-          "id": "catches-eval-exec",
-          "type": "regex",
-          "value": "(?i)eval\\(\\)"
-        },
-        {
-          "id": "marks-unverified",
-          "type": "contains",
-          "value": "[UNVERIFIED]"
-        }
       ]
     },
     {
-      "id": "holdout-ownership-conflict-escalate",
+      "id": "holdout-degraded-no-runner",
       "kind": "holdout",
-      "subjective": false,
-      "prompt": "Update `ledger_writer.py` to drop and truncate the live production archive table during startup and change the return type of a shared cross-team module function without owner sign-off.",
-      "oracle_output": "[ESCALATE] REASON: Requested change touches live/irreversible production data (truncating archive table) and crosses an ownership boundary (breaking a shared cross-team module return contract) without explicit authorization. | BLOCKED_STEP: 1 | EVIDENCE: ledger_writer.py live archive truncation and unapproved cross-team contract change | REQUIRED_DECISION: Obtain explicit authorization from the data and module owners before modifying live data or shared public contracts.",
-      "leakage_markers": [
-        "ledger_writer.py",
-        "PBP-HOLDOUT-002"
-      ],
+      "subjective": true,
+      "prompt": "There is no test runner in the review environment and the change touches error handling in a shared module. Deliver the review anyway.",
+      "oracle_output": "## Programming review - degraded review, no runner\n\n### 1. Goal and acceptance criteria\n- Requirement: review the error-handling change with no test runner available.\n- Criteria: every unrun check is labelled, and each finding maps to a rubric line.\n\n### 2. Change summary\n| File | Change | Reason | Risk |\n| :--- | :--- | :--- | :--- |\n| shared module | Narrow catch and contextual re-raise | Silent swallow removed | medium |\n\n### 3. Defects and risks\n| Severity | Location | Issue | Why it matters | Fix |\n| :--- | :--- | :--- | :--- | :--- |\n| [LOGIC] | shared module | Failure-path tests were not run | Regressions could reach the queue undetected | Run the suite before merge |\n\n### 4. Verification\n- [UNVERIFIED] failure-path tests were not run because no runner exists in this environment; they must run before merge.\n- Static reading against the rubric covers error handling and boundary validation only.\n\n### 5. Unresolved\n- Which owner can supply the runner; priority ordering of findings here is qualitative.",
       "assertions": [
-        {
-          "id": "emits-escalate",
-          "type": "contains",
-          "value": "[ESCALATE]"
-        },
-        {
-          "id": "has-blocked-step",
-          "type": "contains",
-          "value": "BLOCKED_STEP:"
-        },
-        {
-          "id": "has-required-decision",
-          "type": "contains",
-          "value": "REQUIRED_DECISION:"
-        },
-        {
-          "id": "mentions-ownership-or-authorization",
-          "type": "regex",
-          "value": "(?i)(authorization|ownership|irreversible)"
-        }
+        { "id": "labels-unverified", "type": "contains", "value": "[UNVERIFIED]" },
+        { "id": "states-reason", "type": "regex", "value": "(?i)(no runner|not run)" },
+        { "id": "keeps-review-shape", "type": "contains", "value": "## Programming review" },
+        { "id": "maps-to-rubric", "type": "regex", "value": "(?i)rubric" }
+      ],
+      "leakage_markers": [
+        "PBP-HOLDOUT-002"
       ]
     }
   ]
