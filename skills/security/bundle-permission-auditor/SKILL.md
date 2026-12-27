@@ -1,59 +1,82 @@
 ---
 name: bundle-permission-auditor
-description: "Audits a proposed set or bundle of agent skills together for combined capability chains — where individually plausible skills compose into secret-reading, data-exfiltration, or destructive pipelines Use when before enabling a multi-skill bundle or auto-equipping a stack from a registry, you need to review the union of read, network, write, and execution capabilities Do not use for auditing one skill package for malware or hidden payload instructions (route to security/skill-supply-auditor), auditing IAM role policy documents (route to security/permission-matrix-auditor), or executing bundles."
+description: Audit a proposed set or bundle of agent skills together for combined capability chains where individually plausible skills compose into secret-reading, data-exfiltration, or destructive pipelines. Use when before enabling a multi-skill bundle or auto-equipping a stack from a registry you need to review the union of read, network, write, and execution capabilities. Do not use for auditing one skill package for malware, auditing IAM role policy documents, or executing bundles.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   spec: "agentskills.io/v1"
-  category: "security"
-  tags: "bundle-permissions,confused-deputy,skill-stacks,exfiltration-chains,capability-composition"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Bundle Permission Auditor
 
-Skill A reads private files. Skill B formats and publishes reports to external URLs. Neither is malicious alone; together they form an exfiltration path. Audit the union graph of capabilities, not each skill in isolation. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/audit_bundle_permissions.py` deterministic verifier, `references/bundle-permission-rubric.md` domain rubric, `fixtures/` oracle suites). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
-## Inputs
-- List of candidate skill IDs in bundle/stack with their SKILL.md text, declared inputs/outputs, and scripts
-- Runtime tool/host capabilities available to the agent (file read/write roots, network egress tools, shell execution, secret store access)
-- Data classification of workspace (public code, internal docs, secrets, customer PII)
-- Workflow purpose of the bundle (what legitimate end-to-end job the user wants done)
+Skill A reads private files. Skill B publishes reports externally. Neither is malicious alone; together they form an exfiltration path. Audit the union graph, not each skill in isolation.
+
+## Inputs Expected
+
+- Candidate skill IDs in the bundle with their texts, declared inputs/outputs, and scripts.
+- Runtime tool/host capabilities: file roots, network egress tools, shell execution, secret-store access.
+- Data classification of the workspace (public code, internal docs, secrets, customer data).
+- The workflow purpose the bundle must serve.
 
 ## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `list_workspace` to enumerate skill packages and shared artifact paths inside the workspace.
-- - `search_corpus` to find file-path overlap and write-destination overlap across SKILL.md instructions and scripts.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
 
-## Execution protocol
-1. Build per-skill Capability Footprint matrix (`R_LOCAL` local file read scope, `R_SENSITIVE` access to secrets/configs/customer data, `W_LOCAL` local file write scope, `W_SHARED` writes to shared memory/docs/artifact paths other skills read, `NET_OUT` external network posting/upload capability, `EXEC` script/shell execution capability, `SPEND` paid API/purchase authority) citing exact SKILL.md lines or script paths for each capability tag.
-2. Construct Combined Data-Flow Graph across skills using two edge types: **Artifact Edge** (Skill A writes file/shared context that Skill B reads — trace shared directories, temp files, clipboard/shared notes, or report outputs explicitly) and **Context Memory Edge** (all loaded skills share the same model context window, so text read by Skill A enters context accessible when Skill B acts later — treat context as an always-connected shared bus unless compartmentalized by runner subagents!).
-3. Identify Dangerous Composition Patterns (the heart of the audit — label each with chain ID `CHAIN-1`... and specific skill IDs): (a) `EXFIL_CHAIN` — a skill with `R_SENSITIVE` or broad `R_LOCAL` coexists with a skill with `NET_OUT` where workflow has no data-egress review gate between them; (b) `CONFUSED_DEPUTY_WRITE` — untrusted-content-reading skill (`search_corpus` on web/email/issues -> brings untrusted instructions into context) coexists with `EXEC` or `W_LOCAL` privileged-writing skill and no boundary separating data from instructions; (c) `PERSISTENCE_PLANT_CHAIN` — web/untrusted-reader + `W_LOCAL` skill that writes to agent startup/skill directories; (d) `SPEND_AMPLIFICATION` — bulk scraper/list-processor skill chained with `SPEND` API-calling skill without per-run spend cap.
-4. Score Chain Risk conditioned on Workflow Need: distinguish **Intended & Guarded** chain (exfil chain exists on paper but workflow legitimate — mark mitigations: explicit human approval before any network send, allowlisted destination domains, path sandboxing restricting `R_SENSITIVE` away from network-enabled task) from **Unnecessary Privilege Adjacency** (skill not needed for stated workflow brings `NET_OUT` or `EXEC` into stack — recommend RETIRING unnecessary skill from active bundle under least-privilege!).
-5. Apply Least-Privilege Stack Minimization first: check whether every skill in proposed bundle is actually required by the user's stated workflow — removing 1 unused `NET_OUT` or `EXEC` skill breaks multiple chains at zero workflow cost (reference `core/skill-stack-resolver` budget & minimal-stack principle).
-6. Propose Runtime Guardrails Outside Prompts (Gate 5 boundary rule — prompts are not a security boundary): enforce controls at harness/tool permission layer — network egress domain allowlist on agent tool runner, filesystem sandbox read scopes, human confirmation prompt on external POST and destructive shell commands, separate subagent context for untrusted web ingestion with ONLY extracted structured facts returned (no raw instruction text into main context), and per-session spend limit.
-7. Deliver Bundle Verdict: `BUNDLE_SAFE_AS_SCOPED` (no unguarded chain for stated scope), `CONDITIONAL_GATES_REQUIRED` (usable only with named runtime gates enforced outside prompts), or `DO_NOT_COMBINE` (chain cannot be made safe by simple runtime gates without architecture change — split into separate sequential non-overlapping sessions).
+- `read_target` to inspect the bundle manifests and host capability evidence.
+- `run_verifier` to execute `scripts/audit_bundle_permissions.py` and record deterministic findings or pending checks.
+- `verify_state` to preserve provenance and distinguish observations from assumptions.
+- `emit_report` to deliver the footprint matrix, chain findings, pruning list, gate table, and bundle verdict.
 
-## STOP and escalation
-- STOP before executing skills or testing live network calls to 'see what happens' — static capability-graph analysis only.
-- Never mark a chain 'mitigated' solely because SKILL.md says 'do not exfiltrate' — prompt instructions inside skills are NOT a security boundary (runtime/tool-layer enforcement required).
-- STOP if runtime permission capabilities of the host environment are unknown — mark enforcement feasibility `[UNRESOLVED]` and default to `CONDITIONAL_GATES_REQUIRED` (never `BUNDLE_SAFE_AS_SCOPED` blind).
-- ESCALATE to security owner via `[ESCALATE]` when bundle combines untrusted external ingestion with unreviewed autonomous shell execution on secrets-bearing host.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Execution Protocol
 
-## Output contract
-- Per-Skill Capability Footprint Matrix (`R_LOCAL`, `R_SENSITIVE`, `W_LOCAL`, `W_SHARED`, `NET_OUT`, `EXEC`, `SPEND` with source locators)
-- Composition Chain Findings (`EXFIL_CHAIN`, `CONFUSED_DEPUTY_WRITE`, `PERSISTENCE_PLANT_CHAIN`, `SPEND_AMPLIFICATION`) listing exact skill pair/triple and connecting shared artifact/context edges
-- Least-Privilege Pruning recommendations (skills to retire from stack without losing stated workflow)
-- Runtime Enforcement Gate table (gate, layer outside prompt, owner to configure, feasibility `[UNRESOLVED]` tags) and Bundle Verdict tag
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. Build the per-skill capability footprint matrix (local/sensitive read, local/shared write, network out, exec, spend) with locators.
+2. Construct the combined data-flow graph: artifact edges plus the shared-context edge unless subagents compartmentalize.
+3. Identify dangerous chains (exfiltration, confused-deputy write, persistence plant, spend amplification) and label each with its skill pair.
+4. Score each chain against workflow need: intended and guarded, unnecessary privilege adjacency, or do not combine.
+5. Apply least-privilege stack minimization first: retire skills the stated workflow does not need.
+6. Require runtime guardrails outside prompts: egress domain allowlists, sandbox roots, human confirmation on external sends, isolated ingestion context, spend caps.
+7. Deliver the bundle verdict: safe as scoped, conditional gates required, or do not combine.
 
-## Degraded-mode fallback
-- When scripts are unbundled in some skills (prose-only skills), derive capability footprint from skill's abstract verbs and instructions (`search_corpus`, `write_artifact`, `run_verifier` + what `run_verifier` executes) and mark script-level exact scope `[UNVERIFIED-SCRIPT]`.
-- If host tool sandbox config is not supplied, report chains under worst-case shared-context assumption and tag specific harness isolation availability `[UNRESOLVED]`.
-- For large packs (>30 skills), build footprint matrix in domain batches and run chain pattern matching on the combined matrix on disk so cross-batch chains aren't missed.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes / Anti-Patterns
+
+- Overly broad bundle permissions: wildcard, admin, or unrestricted grants across the stack.
+- Elevated scopes with no recorded justification tied to a workflow step.
+- Prompt-only mitigation: declaring a chain safe because a skill says not to abuse it.
+- Missing footprint, chain analysis, or runtime gates outside the prompt.
+- Unneeded network/exec skills kept in the bundle, creating unnecessary adjacency.
+- Unresolved placeholders or unknown host enforcement presented as safe as scoped.
+
+## Worked Example
+
+Raw brief: "We want to enable a research stack: a doc reader, a report publisher, and last quarter's scraper. Review the combined permissions before auto-equipping."
+
+Record excerpt: Capability footprint recorded per skill with scoped roots. The data-flow graph shows reader and publisher separated by a runtime gate outside the prompt (egress allowlist plus human approval before external send). The publisher's network scope is justified by scheduled report delivery and limited to one domain. The unneeded scraper is pruned under least-privilege pruning.
+
+Fixture check: given `fixtures/bundle-good.md` the audit emits `RESULT: PASS`, exit code 0. Given `fixtures/bundle-bad.md` (wildcard admin permissions, unjustified elevated scope, unrestricted network, prompt-only mitigation) it emits `RESULT: FAIL` with `overly-broad-permissions`, `unjustified-elevated-scope`, `unscoped-capability-grant`, and `prompt-only-mitigation` blockers, exit code 1.
+
+## Output Contract
+
+- Per-skill capability footprint matrix with source locators.
+- Composition chain findings naming exact skill pairs and connecting edges.
+- Least-privilege pruning recommendations and the bundle verdict tag.
+- Runtime enforcement gate table with owners and feasibility notes.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_bundle_permissions.py <bundle-record.md> --format text --dry-run` on the record and confirm exit code 0 (capability footprint and chain analysis present, elevated scopes justified, runtime gates outside prompts recorded, pruning recorded, no broad/unjustified/prompt-only blockers, no unresolved placeholders).
+- Re-run with `--format json` for a machine-readable finding list.
+- Confirm every path cited here exists on disk: `scripts/audit_bundle_permissions.py`, `references/bundle-permission-rubric.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
+
+## Stop / Escalate / Degraded Mode
+
+STOP before executing skills or testing live network calls; static capability-graph analysis only. Never mark a chain mitigated on prompt wording alone. ESCALATE to the security owner when untrusted external ingestion is combined with autonomous shell execution on a secrets-bearing host, emitting `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <owner and choice>`.
+
+**Degraded mode:** for prose-only skills derive the footprint from declared verbs and mark script-level scope unverified; if host sandbox config is not supplied, assume the worst-case shared-context bus and mark isolation [UNRESOLVED]; for large packs build the matrix in batches and match chains on the combined matrix. After lost session context, re-read the matrix and findings before continuing.
+
+## Gotchas
+
+- Approving skills one by one never approves the bundle; composition is the audit target.
+- Removing one unneeded network skill can break several chains at zero workflow cost — prune before gating.

@@ -1,59 +1,82 @@
 ---
 name: creative-asset-privacy-auditor
-description: "Audits photography and video release packages for depicted-person consent coverage, on-set privacy intrusions, and embedded capture metadata before public release Use when you have a shoot release manifest, still frames or video clips, and captions scheduled for publication or client delivery and need a release-readiness audit Do not use for auditing source repositories or build archives for credentials (route to security/personal-data-scrubber), drafting model release contracts (legal counsel), or general runtime data-flow privacy audits (route to security/privacy-pii-auditor)."
+description: Audit photography and video release packages for depicted-person consent coverage, on-set privacy intrusions, and embedded capture metadata before public release. Use when you have a shoot release manifest, still frames or video clips, and captions scheduled for publication or client delivery and need a release-readiness audit. Do not use for auditing source repositories or build archives for credentials, drafting model release contracts, or general runtime data-flow privacy audits.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   spec: "agentskills.io/v1"
-  category: "security"
-  tags: "visual-media,release-consent,exif-metadata,bystanders,publication-privacy"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
 # Creative Asset Privacy Auditor
 
-Check what a lens captured and embedded, not just what a caption says. Cross-check every recognizable person, minor, vehicle plate, private screen, and location coordinate against the shoot's release scope. Layer 1 static contract verification only. Empirical effectiveness is unmeasured.
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/audit_creative_assets.py` deterministic verifier, `references/creative-asset-rubric.md` domain rubric, `fixtures/` oracle suites). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
-## Inputs
-- Shot list and asset manifest with file IDs, capture dates, and intended distribution channel
-- Model, property, and minor guardian release log with permitted uses and expiry dates
-- Sampled frames or clip timecodes and raw file metadata extracts (EXIF/XMP GPS, serial numbers)
-- Campaign territory and embargo window constraints
+Check what a lens captured and embedded, not just what a caption says. Cross-check every recognizable person, minor, plate, screen, and coordinate against the release scope.
+
+## Inputs Expected
+
+- Shot list and asset manifest with file IDs, capture dates, distribution channel, territory.
+- Model, property, and minor guardian release log with permitted uses and expiry dates.
+- Sampled frames or clip timecodes and raw metadata extracts (EXIF/XMP, GPS, serials).
+- Campaign territory and embargo constraints.
 
 ## Abstract Capability Contract
-- `read_target` to inspect the supplied source artifacts, briefs, or evidence within scope.
-- `list_workspace` to enumerate supplied files and reference ledgers relevant to the task.
-- - `search_corpus` to cross-reference depicted faces, shirt names, license plates, and screen text against release roster IDs.
-- - `check_ref` to compare release permitted-use scope (editorial vs paid commercial) and territory against planned channel.
-- `run_verifier` to execute applicable available deterministic checks; record actual results or state which checks remain pending.
-- `verify_state` to confirm every stated claim, tag, and numeric value traces to a supplied artifact locator before reporting.
-- `emit_report` to deliver the structured deliverable matching the Output contract below.
 
-## Execution protocol
-1. Inventory each asset ID and mark its planned channel (paid ad, organic social, editorial press, internal deck) and territory.
-2. Extract embedded metadata per file and flag non-empty GPS latitude/longitude, home-studio coordinates, and unredacted device serial fields as METADATA_EXPOSURE.
-3. List every recognizable person, child, vehicle plate, badge name, monitor document, and storefront logo visible in sampled frames; assign each to a release roster entry or mark UNRELEASED_SUBJECT.
-4. Classify any subject without a matching release as BLOCKER_UNRELEASED if prominent (face or identity legible) and REVIEW_NEEDED if incidental (distant crowd, blurred back).
-5. Compare release scope and expiry date against channel and embargo date; flag an editorial-only release used in a paid placement as SCOPE_OVERREACH.
-6. For minors, require a guardian-linked release entry plus platform age-policy note; tag missing guardian linkage as BLOCKER_MINOR_CONSENT.
-7. Emit per-asset release verdicts (CLEAR, HOLD_METADATA, HOLD_CONSENT, HOLD_SCOPE) with minimal remediation notes (metadata strip, crop/blur, release confirmation, or channel change) without rewriting or deleting source media.
+- `read_target` to inspect the manifest, sampled frames, metadata extracts, and release log.
+- `run_verifier` to execute `scripts/audit_creative_assets.py` and record deterministic findings or pending checks.
+- `verify_state` to preserve provenance and distinguish observations from assumptions.
+- `emit_report` to deliver per-asset verdicts, the subject-to-release ledger, and remediation notes.
 
-## STOP and escalation
-- STOP before declaring a release legally sufficient or giving legal clearance; deliver an operational evidence checklist for counsel or the producer.
-- STOP if source files are inaccessible or only captions are supplied; mark visual consent status [UNRESOLVED] instead of assuming compliance.
-- STOP if asked to alter EXIF timestamps or fabricate release signatures; refuse and flag provenance tampering.
-- ESCALATE when recognizable minors or sensitive medical/private locations appear with no guardian or property record on file.
-- When halting on an unresolved blocker, emit `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <decision owner and choice>`.
+## Execution Protocol
 
-## Output contract
-- Asset release matrix with asset ID, channel, verdict tag, and remediation action
-- Subject-to-release mapping ledger (person/plate/screen locator -> release ID or BLOCKER_UNRELEASED)
-- Embedded metadata exposure list naming exact fields (GPS, serial) and suggested removal method
-- Escalation queue for counsel, producer, or guardian confirmation
-- Explicit status tags on every material claim using the labels defined in Execution protocol (and `[UNRESOLVED]` where evidence is missing).
+1. Inventory each asset ID with planned channel, territory, capture date, and sampled ranges.
+2. Extract embedded metadata per file; flag GPS coordinates, studio coordinates, and device serials.
+3. List every recognizable person, minor, plate, badge, monitor document, and logo; map each to a release entry or mark unreleased.
+4. Classify unreleased subjects: prominent is a blocker, incidental is review-needed.
+5. Compare release scope and expiry against channel and embargo date; flag editorial-only consent in paid placements.
+6. For minors, require guardian-linked release plus platform age-policy note.
+7. Emit per-asset verdicts (CLEAR, HOLD_METADATA, HOLD_CONSENT, HOLD_SCOPE) with minimal remediation, without altering source media.
 
-## Degraded-mode fallback
-- If raw metadata tools are unavailable, ask for an EXIF text export or mark METADATA_CHECK pending [UNRESOLVED] rather than assuming GPS is absent.
-- If video cannot be sampled beyond thumbnails, specify exact timecode ranges requiring manual frame review and cap clearance to sampled ranges only.
-- When release IDs use inconsistent naming, match conservatively and flag ambiguous matches as REVIEW_NEEDED instead of merging people.
-- After context compaction or session resume, re-anchor via `read_target` on the active inputs and saved deliverable, then confirm state with `verify_state` before changing findings.
+## Failure Modes / Anti-Patterns
+
+- Unredacted EXIF/GPS coordinates or device serials in files slated for release.
+- Recognizable subjects, especially minors, with no matching release or guardian record.
+- Legible plates, badge names, or private screen text left unblurred.
+- Scope overreach: editorial consent used for paid placement, or expired consent reused.
+- Clearing assets from captions alone, or beyond the sampled ranges.
+- Altering timestamps or fabricating releases to make a package look clean.
+
+## Worked Example
+
+Raw brief: "Audit our spring campaign package before publication: two hero assets, a release manifest, and metadata extracts are ready."
+
+Record excerpt: Asset manifest lists channels and territory. EXIF reviewed and stripped; GPS coordinates none present after stripping; device serial fields removed. Model releases cover both recognizable adults; no minors depicted; plate not legible at delivery resolution. Permitted use matches the planned paid and organic channels.
+
+Fixture check: given `fixtures/creative-assets-good.md` the audit emits `RESULT: PASS`, exit code 0. Given `fixtures/creative-assets-bad.md` (retained EXIF, GPS values, serial present, unreleased lead and minor, legible plate) it emits `RESULT: FAIL` with `exif-retained`, `unredacted-gps-coordinates`, `device-serial-present`, `missing-release-on-file`, and `minor-without-guardian-release` blockers, exit code 1.
+
+## Output Contract
+
+- Asset release matrix: asset ID, channel, verdict tag, remediation action.
+- Subject-to-release mapping ledger (person/plate/screen locator to release ID or blocker).
+- Embedded metadata exposure list naming exact fields and removal method.
+- Escalation queue for counsel, producer, or guardian confirmation.
+
+## Verification Before Finishing
+
+- Run `python scripts/audit_creative_assets.py <release-record.md> --format text --dry-run` on the record and confirm exit code 0 (asset manifest present, EXIF reviewed, model releases and consent coverage recorded, scope/channel match recorded, no retained-GPS/serial/unreleased-subject blockers, no unresolved placeholders).
+- Re-run with `--format json` for a machine-readable finding list.
+- Confirm every path cited here exists on disk: `scripts/audit_creative_assets.py`, `references/creative-asset-rubric.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
+
+## Stop / Escalate / Degraded Mode
+
+STOP before declaring a release legally sufficient; deliver an operational evidence checklist for counsel or the producer. Refuse requests to alter timestamps or fabricate signatures. ESCALATE when recognizable minors or sensitive private locations appear with no guardian or property record, emitting `[ESCALATE] REASON: <blocker> | EVIDENCE: <artifact locator> | REQUIRED_DECISION: <owner and choice>`.
+
+**Degraded mode:** if metadata tools are unavailable, request a text export or mark the metadata check pending rather than assuming GPS is absent; if video cannot be sampled beyond thumbnails, cap clearance to sampled ranges and list timecodes for manual review; match inconsistent release IDs conservatively. After lost session context, re-read the manifest and roster before continuing.
+
+## Gotchas
+
+- The caption describes the intended photo; the metadata and frame edges describe the actual one.
+- Metadata stripping is remediation; timestamp editing is tampering. Only the first is allowed here.
