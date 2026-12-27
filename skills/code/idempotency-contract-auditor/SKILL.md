@@ -7,7 +7,7 @@ metadata:
   spec: "agentskills.io/v1"
   category: "code"
   tags: "idempotency,retry-safety,distributed-systems,concurrency,contract-audit"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
 ---
 
 # Idempotency Contract Auditor
