@@ -7,7 +7,7 @@ metadata:
   spec: "agentskills.io/v1"
   category: "design"
   tags: "accessibility-claims,vpat-review,wcag-conformance,statement-audit,claim-scope"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
 ---
 
 # Accessibility Claim Auditor

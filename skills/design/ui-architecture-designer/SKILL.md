@@ -3,85 +3,64 @@ name: ui-architecture-designer
 description: Design and restructure web UI layout architecture, visual hierarchy, monochrome-plus-accent design token palettes, responsive grid and table ergonomics, control placement, and anti-clutter discipline. Use when organizing page chrome, placing primary content above the fold, fixing sticky header bloat, eliminating pill soup or horizontal overflow, or defining light and dark theme token contracts. Do not use for backend API design, copywriting, or writing brand legal guidelines.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.4.0"
   spec: "agentskills.io/v1"
-  category: "design"
-  tags: "ui,layout,architecture,hierarchy,tokens,responsive"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
+  depth_tier: "verifier-backed"
+  empirical_tier: "UNVERIFIED"
 ---
 
-# ui-architecture-designer
+# UI Architecture Designer
 
-Structure web interfaces for clarity, low cognitive load, and resilient
-responsiveness across viewports and themes. Keep primary content above the fold,
-preserve strict token discipline, and eliminate decorative clutter.
+Honest status: Layer-1 static contract with verifier-backed depth (`scripts/audit_ui_architecture.py` deterministic verifier, `references/ui-architecture-rubric.md` domain rubric, `fixtures/` oracle suites). Empirical effectiveness is unmeasured; this revision carries no empirical verification badge.
 
-Status: `[UNVALIDATED-DRAFT]` until a no-skill baseline shows positive lift and
-the Gate 7 matrix passes.
+Structure web interfaces for clarity, low cognitive load, and resilient responsiveness across viewports and themes. Keep primary content above the fold, preserve strict token discipline, and eliminate decorative clutter.
 
 ## Inputs Expected
 
 - Target screens, routes, templates, or stylesheet paths in scope.
-- Primary user tasks and content priority order (above-the-fold vs secondary).
-- Viewport targets (mobile, tablet, desktop) and supported theme modes (light/dark).
+- Primary user task and content priority order (above-the-fold versus secondary).
+- Numeric viewport targets (mobile, tablet, desktop) and supported theme modes.
 - Existing design tokens, component primitives, and layout constraints.
 
 ## Abstract Capability Contract
 
-Use only these abstract verbs; adapters map them to runner primitives:
+- `read_target` to inspect supplied markup, grid rules, and token definitions.
+- `run_verifier` to execute `scripts/audit_ui_architecture.py` and record deterministic findings.
+- `verify_state` to assert zero page-level overflow, valid token references, and intact semantics.
+- `emit_report` to deliver the UI architecture report.
 
-- `list_workspace`: inventory layout templates, stylesheets, and UI components.
-- `read_target`: inspect existing markup, grid rules, and token definitions.
-- `search_corpus`: locate shared styles, z-index layers, and duplicated badge/card patterns.
-- `check_ref`: verify contrast ratios, spacing scale consistency, and breakpoint rules.
-- `propose_diff`: draft minimal structural and stylesheet changes within scope.
-- `write_artifact`: produce layout blueprints, token tables, or updated templates.
-- `run_verifier`: execute build, layout, or visual regression checks with raw logs.
-- `verify_state`: assert zero horizontal overflow, valid token references, and passing checks.
-- `emit_report`: deliver the structured UI architecture report.
+## Protocol
 
-Degraded fallback: if automated viewport or contrast tooling is unavailable,
-perform static markup and CSS token inspection, mark checks `[UNVERIFIED-LOCAL-RUN]`,
-and emit exact manual verification commands.
+1. State the primary user task, content priority order, and numeric viewport targets before proposing any layout change; treat an unstated breakpoint as a question, not a default.
+2. Enforce above-the-fold discipline: keep the core workspace, table, or primary action inside the initial viewport and cap persistent chrome so it never crowds primary content.
+3. Define the token contract as a role table with light value, dark value, and one usage rule per role; reserve accent tokens for meaningful state only and forbid ad-hoc hex in component rules.
+4. Specify grid and table ergonomics: explicit column priorities, wrapping or truncation rules, and horizontal scroll containment inside a table wrapper rather than at page level.
+5. Remove anti-clutter defects: pill soup, redundant nested borders or cards, decorative gradients, and duplicate actions competing at equal weight.
+6. Place controls by hierarchy: primary actions consistent, filters adjacent to the content they affect, destructive or rare actions demoted behind clear affordances.
+7. Run the verifier and record the raw command with its exit result as verification evidence.
 
-## Execution Protocol
+## Failure Modes / Anti-Patterns
 
-1. Inventory the primary user task, content hierarchy, and target viewports
-   before proposing any layout or stylesheet modifications.
-2. Enforce above-the-fold discipline: place the core workspace, table, or
-   primary action inside the initial viewport; cap persistent chrome height
-   (headers, banners, toolbars) so it never crowds primary content.
-3. Apply a restrained design token contract: anchor surfaces and ink in a
-   light/dark monochrome scale, reserve semantic accent tokens strictly for
-   meaningful state (success, warning, danger, active focus), and forbid raw
-   ad-hoc hex values in component rules.
-4. Design responsive grid and table ergonomics: specify explicit column
-   priorities, wrapping or truncation rules, horizontal scroll containment
-   inside table wrappers (never page-level overflow), and keyboard-reachable
-   controls.
-5. Eliminate anti-clutter defects: remove pill soup (excess adjacent status
-   pills), redundant nested borders/cards, unrequested decorative gradients or
-   floating chrome, and duplicate action triggers competing at equal weight.
-6. Verify control placement: align primary actions consistently, group related
-   filters near the content they affect, and demote rare or destructive actions
-   behind clear hierarchy.
-7. Run static and build checks via `run_verifier` and confirm zero horizontal
-   overflow, valid token references, and intact semantics via `verify_state`.
+- No stated primary task or viewport targets, leaving "responsive" untestable and every layout decision unfalsifiable.
+- Persistent chrome exceeding a quarter of the smallest viewport height, pushing primary content below the fold.
+- Token bypass: hardcoded hex, rgb, or named colors in component rules, or a single token set claiming to serve both themes.
+- Uncontained tables that force page-level horizontal overflow to reach columns.
+- Pill soup, nested card clutter, and duplicate primary-weight actions competing within one region.
+- Shipping a spec with `TBD`/`TODO` placeholders, a UTF-8 BOM, or no verification evidence.
 
-## STOP and Escalation Rules
+## Worked Example
 
-- `STOP` if primary user goals, viewport targets, or in-scope template paths
-  are missing or ambiguous.
-- `STOP` if a requested change introduces persistent sticky header bloat that
-  hides primary content above the fold on standard desktop or mobile viewports.
-- `STOP` if a layout relies on page-level horizontal overflow, unreadable
-  contrast, or unbounded pill soup without clear priority grouping.
-- `STOP` if ad-hoc colors bypass the declared light/dark monochrome and
-  semantic accent token contract.
-- `ESCALATE` if resolving layout density conflicts requires dropping product
-  features or changing core navigation architecture.
-- Escalation payload format:
-  `[ESCALATE] REASON: <text> | BLOCKED_STEP: <n> | EVIDENCE: <raw refs> | REQUIRED_DECISION: <text>`
+Raw brief: "Audit the catalog page; the table overflows on mobile, there are 14 status pills per row, and the header is 280px tall."
+
+Report excerpt:
+
+- Hierarchy: the filter bar and primary table sit above the fold at 375px, 768px, and 1280px.
+- Tokens: three roles, each with paired light and dark values.
+- Layout: the table moves into a local scroll wrapper with a sticky first column, page-level overflow is eliminated, and 280px of stacked chrome collapses into one compact row.
+- Verification: the audit exits 0 on the good fixture.
+
+Fixture check: given `fixtures/ui-architecture-good.md` the audit emits `RESULT: PASS` and exits 0. Given `fixtures/ui-architecture-bad.md` (ad-hoc neon hex, 14 pills per row, unconstrained rows, `TBD` viewport, no above-the-fold statement) it emits `RESULT: FAIL` with `ad-hoc-color`, `placeholder`, `missing-primary-hierarchy`, `missing-token-contract`, `missing-viewport-targets`, and `uncontained-page-overflow` blockers, exit 1.
 
 ## Output Contract
 
@@ -89,7 +68,7 @@ and emit exact manual verification commands.
 ## UI architecture report
 
 ### Hierarchy and viewport summary
-- Primary above-the-fold content and target breakpoints
+- Primary above-the-fold content and numeric breakpoints
 
 ### Token and surface plan
 | Token role | Light value | Dark value | Usage rule |
@@ -109,31 +88,31 @@ and emit exact manual verification commands.
 - one concrete action
 ```
 
-## Degraded-Mode Fallbacks
+## Verification Before Finishing
 
-- If visual browser verification is unavailable, audit computed spacing, fixed
-  heights, and overflow rules statically and tag `[UNVERIFIED-LOCAL-RUN]`.
-- If structured tables fail on a compact output surface, emit tagged lines:
-  `AREA: <id> | DEFECT: <type> | FIX: <change> | CHECK: <status>`
-- If an existing codebase lacks dark or light theme tokens, propose a minimal
-  paired token stub without overwriting unrelated component styles.
+- Run `python scripts/audit_ui_architecture.py <spec.md> --format text --dry-run` and confirm exit code 0: above-the-fold statement present, at least three token roles with paired light and dark values, at least two numeric viewport targets, overflow contained, no ad-hoc colors, no placeholders.
+- Re-run with `--format json` for a machine-readable finding list.
+- Confirm every path cited here exists on disk: `scripts/audit_ui_architecture.py`, `references/ui-architecture-rubric.md`, `fixtures/trigger-suite.json`, `fixtures/eval-suite.json`.
 
-## Promotion Gate
+## STOP / Escalate
 
-`[UNVALIDATED-DRAFT]` may not be removed until all of the following hold:
+STOP if the primary user task, content priority order, or viewport targets are missing or ambiguous, and ask rather than inventing a breakpoint.
 
-- static lint passes with 0 blockers
-- trigger suite meets Gate 2 cardinality and 0.90 validation thresholds
-- at least 3 repeat runs pass on deterministic graders
-- at least 2 held-out fixtures and 1 regression fixture pass
-- zero `[BLOCKER-STATIC]`, `[BLOCKER-PORTABILITY]`, `[BLOCKER-SECURITY]`, or
-  `[BLOCKER-DRIFT]` findings
+STOP if the requested change keeps persistent chrome that hides primary content above the fold, relies on page-level horizontal overflow, or uses ad-hoc colors outside the declared token contract.
 
-## Fixtures
+ESCALATE if resolving density conflicts requires dropping product features or reworking core navigation: `[ESCALATE] REASON: <text> | BLOCKED_STEP: <n> | EVIDENCE: <refs> | REQUIRED_DECISION: <text>`.
 
-- `fixtures/trigger-suite.json`
-- `fixtures/eval-suite.json`
-- `fixtures/sticky-header-bloat.md`
-- `fixtures/pill-soup-overflow.md`
-- `fixtures/missing-design-tokens.md`
-- `fixtures/expected.json`
+State the rule and the evidence when declining a layout request; never silently rescope.
+
+## Degraded-Mode Fallback
+
+- No browser or visual regression tooling: audit computed spacing, chrome height, and overflow rules statically, mark checks `[UNVERIFIED-LOCAL-RUN]`, and emit exact manual verification commands.
+- Narrow output surface: emit tagged lines `AREA: <id> | DEFECT: <type> | FIX: <change> | CHECK: <status>`.
+- No existing theme tokens: propose a minimal paired token stub without overwriting unrelated component styles.
+- After lost context: re-read the spec and current decisions before editing anything.
+
+## Gotchas
+
+- A token table alone is not a contract; every hex value must live in a role row, or the verifier reports `ad-hoc-color`.
+- Reducing overflow by shrinking the viewport target moves the defect rather than containing it; contain it in the wrapper.
+- Report structure is a graded artifact: keep the exact section headings from the Output Contract.
