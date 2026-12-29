@@ -7,7 +7,7 @@ metadata:
   spec: "agentskills.io/v1"
   category: "design"
   tags: "design-system,governance,tokens,deprecation,component-lifecycle,documentation"
-  status: "VERIFIED"
+  status: "LAYER1_ONLY"
 ---
 
 # Design System Governor
